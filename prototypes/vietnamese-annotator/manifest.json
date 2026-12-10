@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Vietnamese Hán-Việt & Loanword Annotator",
+  "version": "0.1.0",
+  "description": "Pilot Vietnamese word-level Hán-Việt and loanword annotation.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "越南语标注器"
+  }
+}
