@@ -1,0 +1,11 @@
+const assert=require("node:assert/strict");const {segment}=require("./core.js");
+assert.deepEqual(segment("Sinh viên  đại học, cà phê.").map(x=>x.annotation),["生員","大學","café"]);
+assert.equal(segment("công, nghệ").length,0);
+assert.equal(segment("công\nnghệ").length,0);
+assert.equal(segment("CÔNG NGHỆ".normalize("NFD"))[0].annotation,"工藝");
+assert.equal(segment("thông tin").length,0);
+assert.equal(segment("thông tin",true)[0].status,"experimental");
+assert.equal(segment("xđại học").length,0);
+assert.equal(segment("đại\u00a0học")[0].end,7);
+assert.equal(segment("1đại học").length,0);
+console.log("9 assertions passed");
