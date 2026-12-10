@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>越南语标注器</title><style>
+body{font:14px system-ui;width:300px;margin:16px;color:CanvasText;background:Canvas;color-scheme:light dark}h2{font-size:17px;margin:0 0 14px}label{display:block;margin:12px 0}select,input,button{font:inherit}button{padding:7px 12px;margin-right:5px}#status{min-height:36px;line-height:1.5;color:GrayText}small{color:GrayText}input[type=range]{width:135px}
+</style><h2>越南语标注器 · 0.1.0</h2>
+<label>灰色词边界 <select id="boundary"><option value="always">常显</option><option value="hover">Hover / 点击</option><option value="off">关闭</option></select></label>
+<label><input id="experimental" type="checkbox"> 实验性候选（黄色虚线）</label>
+<label>标注字号 <input id="size" type="range" min="40" max="90" value="65"><output id="sizeOut">65%</output></label>
+<label>标注深浅 <input id="opacity" type="range" min="20" max="100" value="78"><output id="opacityOut">78%</output></label>
+<button id="run">标注 / 更新</button><button id="stop">恢复原文</button>
+<p id="status" role="status"></p><small>内置试验词表；未知词保留原样。仅在主动点击时访问当前网页。</small><script src="popup.js"></script></html>
