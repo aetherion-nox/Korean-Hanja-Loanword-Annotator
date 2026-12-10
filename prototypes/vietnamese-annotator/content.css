@@ -1,0 +1,11 @@
+ruby.va-word{ruby-position:under!important;ruby-align:center;white-space:nowrap}
+ruby.va-word>rt{font:inherit!important;font-size:var(--va-size,65%)!important;opacity:var(--va-opacity,.78)!important;color:inherit!important;letter-spacing:0!important;text-align:center;line-height:1.35!important;user-select:none}
+ruby.va-word>.va-base{border-bottom:1px dashed transparent!important;padding-bottom:1px}
+html[data-va-boundary="always"] ruby.va-word>.va-base,
+html[data-va-boundary="hover"] ruby.va-word.va-selected>.va-base,
+html[data-va-boundary="hover"] ruby.va-word:focus-visible>.va-base{border-bottom-color:#999!important}
+@media(hover:hover){html[data-va-boundary="hover"] ruby.va-word:hover>.va-base{border-bottom-color:#999!important}}
+html[data-va-boundary] ruby.va-word.va-experimental>.va-base,
+html[data-va-boundary] ruby.va-word.va-experimental.va-selected>.va-base,
+html[data-va-boundary] ruby.va-word.va-experimental:hover>.va-base,
+html[data-va-boundary] ruby.va-word.va-experimental:focus-visible>.va-base{border-bottom-color:#e5b323!important}
