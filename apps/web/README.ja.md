@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · **日本語** · [한국어](README.ko.md)
 
-[Web v2.0.3 ZIP をダウンロード](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.3/Korean-Web-Annotator-v2.0.3.zip) · [v2.0.3 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.3)
+[Web v2.0.4 ZIP をダウンロード](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.4/Korean-Web-Annotator-v2.0.4.zip) · [v2.0.4 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.4)
 
 韓国語のウェブページに漢字や外来語の原語を表示します。ページ全体や選択範囲の注釈はブラウザー内で実行でき、必要に応じて AI による語義の確認も利用できます。基本機能に API キーやローカルサーバーは不要です。
 
 ## 1. 拡張機能をインストール
 
-1. [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.3/Korean-Web-Annotator-v2.0.3.zip) から、添付ファイルの **`Korean-Web-Annotator-v*.zip`**（完全版）をダウンロードします。GitHub が自動生成する **Source code** ZIP は使用しないでください。
+1. [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.4/Korean-Web-Annotator-v2.0.4.zip) から、添付ファイルの **`Korean-Web-Annotator-v*.zip`**（完全版）をダウンロードします。GitHub が自動生成する **Source code** ZIP は使用しないでください。
 2. ZIP を展開します。Chrome で `chrome://extensions` を開き、**デベロッパーモード**を有効にして、**パッケージ化されていない拡張機能を読み込む**から `manifest.json` のあるフォルダーを選択します。
 3. スマートフォンでは、Quetta など拡張機能の読み込みに対応したブラウザーを使用します。
 
@@ -55,4 +55,4 @@ API 審査では対象のウェブページのテキストと辞書候補が設�
 - **更新前のエラーが出続ける：** `chrome://extensions` で再読み込みしてから、開いていたタブを更新してください。
 - **手動審査が途中で止まった：** タブを開いたまま、各バッチの JSON を順に提出・検証してください。完了前にページを更新しないでください。
 
-[ダウンロード（Releases）](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.3/hanja_dict.zip) · [プライバシー](PRIVACY.md) · [サードパーティー情報](../../packages/shared/THIRD_PARTY_NOTICES.md)
+[ダウンロード（Releases）](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.4/hanja_dict.zip) · [プライバシー](PRIVACY.md) · [サードパーティー情報](../../packages/shared/THIRD_PARTY_NOTICES.md)
