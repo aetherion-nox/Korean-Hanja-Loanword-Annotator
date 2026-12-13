@@ -289,6 +289,7 @@ function sanitizeUiSettings(value) {
     restoreExistingAnnotations:source.restoreExistingAnnotations ?? true,
     clearCacheOnExit:source.clearCacheOnExit===true,
     hideToolbarOnFirstManual:source.hideToolbarOnFirstManual !== false,
+    ballKoreanOnly:source.ballKoreanOnly ?? source.toolbarHangulOnly ?? true,
     toolbarHangulOnly:source.toolbarHangulOnly ?? true,
     toolbarDisplay:source.toolbarDisplay==='always'?'always':'selection',
     uiLocale: normalizeUiLocale(source.uiLocale)

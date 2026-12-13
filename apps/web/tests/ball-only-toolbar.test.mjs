@@ -44,6 +44,7 @@ test('popup defaults off, links both dependencies, restores preference and persi
  try{
   const get=id=>dom.window.document.getElementById(id);const change=async(id,checked)=>{get(id).checked=checked;get(id).dispatchEvent(new dom.window.Event('change'));await tick(5);};
   assert.ok(get('toolbarBallOnly'));assert.equal(get('toolbarBallOnly').checked,false);
+  assert.equal(get('ballKoreanOnly').checked,true);await change('ballKoreanOnly',false);assert.equal(stored.uiSettings.ballKoreanOnly,false);assert.equal(vm.runInContext('currentUiSettings()',c).ballKoreanOnly,false);
   await change('toolbarBallOnly',true);assert.equal(get('floatingBallEnabled').checked,true);assert.equal(get('mobileSelectionToolbar').checked,true);assert.equal(stored.uiSettings.toolbarBallOnly,true);assert.equal(get('toolbarDisplay').disabled,true);
   assert.equal(vm.runInContext('currentUiSettings()',c).toolbarBallOnly,true);await vm.runInContext('saveAndGetRunSettings().catch(()=>{})',c);assert.equal(stored.uiSettings.toolbarBallOnly,true);
   await change('floatingBallEnabled',false);assert.equal(get('toolbarBallOnly').checked,false);assert.equal(stored.uiSettings.toolbarBallOnly,false);assert.equal(get('toolbarDisplay').disabled,false);assert.equal(get('toolbarDisplay').value,'always');
@@ -78,5 +79,35 @@ test('round logo shows Hangul above Hanja and follows actual toolbar state in gr
   const automatic=await page({toolbarDisplay:'always'});try{
    const style=automatic.w.document.createElement('style');style.textContent=fs.readFileSync(new URL('../content.css',import.meta.url),'utf8');automatic.w.document.head.append(style);assert.equal(automatic.bar().hidden,false);assert.equal(automatic.w.getComputedStyle(automatic.ball()).backgroundColor,'rgb(40, 91, 151)');
   }finally{automatic.close();}
+ }finally{p.close();}
+});
+
+test('Korean page filter follows SPA edits, ignores incidental Hangul and preserves the toolbar',async()=>{
+ const p=await page({toolbarDisplay:'always'});
+ try{
+  const d=p.w.document, text=d.getElementById('text');
+  const visible=()=>Boolean(p.ball()&&!p.ball().hidden);
+  assert.ok(visible());
+  text.innerHTML='这是一篇中文新闻，提供多种语言版本。한국어<nav>한국어로 읽을 수 있는 언어 선택 메뉴입니다</nav><span hidden>숨겨진 긴 한국어 문장입니다</span>';
+  await tick(230);
+  assert.equal(visible(),false);
+  assert.equal(p.bar().hidden,false);
+  await p.apply({ballKoreanOnly:false});
+  assert.ok(visible());
+  await p.apply({ballKoreanOnly:true,toolbarHangulOnly:false});
+  assert.equal(visible(),false);
+  text.textContent='뉴스';
+  await tick(230);
+  assert.equal(visible(),false);
+  d.documentElement.lang='ko-KR';
+  await tick(230);
+  assert.ok(visible());
+  text.innerHTML='<ruby kra-annotated="true" data-kra-original="대한민국">大韓民國<rt>대한민국</rt></ruby>';
+  d.documentElement.lang='en';
+  await tick(230);
+  assert.ok(visible());
+  text.textContent='English text only';
+  await tick(230);
+  assert.equal(visible(),false);
  }finally{p.close();}
 });

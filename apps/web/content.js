@@ -23,6 +23,7 @@
   let selectionTimer = null;
   let pageCompleted = false;
   let pageHasHangul = false;
+  let koreanPage = false;
   let hangulVisibilityObserver = null;
   let hangulVisibilityTimer = null;
   let automaticObserver = null;
@@ -435,6 +436,49 @@
     }));
   }
 
+  // Preserve the old "all pages" preference when upgrading.
+  function filterBallByLanguage() {
+    return uiSettings.ballKoreanOnly ?? uiSettings.toolbarHangulOnly ?? true;
+  }
+
+  function looksKorean(own) {
+    const declared=/^ko(?:-|$)/i.test(document.documentElement.lang || document.body?.lang || '');
+    let letters=0, hangul=0, visited=0;
+    // Bound work on continuously updated pages. Skip entire irrelevant subtrees
+    // and count the original spelling of each converted word exactly once.
+    const skip=own+',script,style,noscript,template,input,textarea,select,[hidden],[aria-hidden="true"],[contenteditable="true"],nav,[role="navigation"],rt,rp';
+    const count=text=>{
+      for(const c of text.slice(0,8192)){
+        if(!/\p{L}/u.test(c))continue;
+        letters++;
+        if(/\p{Script=Hangul}/u.test(c))hangul++;
+        if(letters>=4096)break;
+      }
+    };
+    for(const root of openTextRoots()){
+      if(root.host?.closest(skip))continue;
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT,{
+        acceptNode(node){
+          if(node.nodeType===3)return NodeFilter.FILTER_ACCEPT;
+          if(node.matches(skip))return NodeFilter.FILTER_REJECT;
+          if(node.matches(OWN_RUBY)){
+            count(node.getAttribute('data-kra-original')||'');
+            return NodeFilter.FILTER_REJECT;
+          }
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      let node;
+      while(letters<4096 && visited<6000 && (node=walker.nextNode())){
+        visited++;
+        if(node.nodeType===3)count(node.data);
+      }
+      if(letters>=4096 || visited>=6000)break;
+    }
+    return declared ? hangul>=1 && hangul>=letters*0.15
+      : hangul>=4 && hangul>=letters*0.4;
+  }
+
   function configureHangulVisibility() {
     clearTimeout(hangulVisibilityTimer);hangulVisibilityTimer=null;
     // Each iframe still runs the annotation engine, but only the top-level
@@ -443,7 +487,8 @@
       hangulVisibilityObserver?.disconnect();hangulVisibilityObserver=null;
       return;
     }
-    if(uiSettings.toolbarHangulOnly===false||uiSettings.mobileSelectionToolbar===false){hangulVisibilityObserver?.disconnect();hangulVisibilityObserver=null;return;}
+    const smart=filterBallByLanguage() && uiSettings.floatingBallEnabled!==false;
+    if((!smart && uiSettings.toolbarHangulOnly===false)||uiSettings.mobileSelectionToolbar===false){hangulVisibilityObserver?.disconnect();hangulVisibilityObserver=null;return;}
     const own='.kra-mobile-selection-bar,.kra-diagnostics,.kra-manual-review,.kra-floating-ball,.kra-manual-reopen';
     const isOwn=node=>(node.nodeType===1?node:node.parentElement)?.closest(own);
     const detect=()=>{
@@ -462,15 +507,22 @@
       }
       return false;
     };
-    pageHasHangul=detect();
-    if(hangulVisibilityObserver)return;
+    const update=()=>{
+      pageHasHangul=detect();
+      koreanPage=smart && pageHasHangul && looksKorean(own);
+    };
+    update();
+    hangulVisibilityObserver?.disconnect();
     hangulVisibilityObserver=new MutationObserver(records=>{
-      if(!records.some(record=>!isOwn(record.target)&&(record.type==='characterData'||[...record.addedNodes,...record.removedNodes].some(node=>!isOwn(node)))))return;
+      if(!records.some(record=>!isOwn(record.target)&&(record.type==='attributes'||record.type==='characterData'||[...record.addedNodes,...record.removedNodes].some(node=>!isOwn(node)))))return;
       // Coalesce scans without waiting for a permanently busy page to go idle.
       if(hangulVisibilityTimer!==null)return;
-      hangulVisibilityTimer=setTimeout(()=>{hangulVisibilityTimer=null;if(!document?.body)return;pageHasHangul=detect();refreshToolbar();},160);
+      hangulVisibilityTimer=setTimeout(()=>{hangulVisibilityTimer=null;if(!document?.body)return;update();refreshToolbar();},160);
     });
-    hangulVisibilityObserver.observe(document.documentElement,{subtree:true,childList:true,characterData:true});
+    const options={subtree:true,childList:true,characterData:true};
+    if(smart)options.attributeFilter=['lang','hidden','aria-hidden'];
+    hangulVisibilityObserver.observe(document.documentElement,options);
+    if(smart)for(const root of openTextRoots().slice(1))hangulVisibilityObserver.observe(root,options);
   }
 
   function floatingBounds() {
@@ -491,7 +543,7 @@
   function refreshFloatingBall() {
     if(!document?.body)return;
     const show=window.top===window&&uiSettings.mobileSelectionToolbar!==false&&uiSettings.floatingBallEnabled!==false&&
-      (uiSettings.toolbarHangulOnly===false||pageHasHangul);
+      (filterBallByLanguage()?koreanPage:(uiSettings.toolbarHangulOnly===false||pageHasHangul));
     if(!show){if(floatingBall)floatingBall.hidden=true;return;}
     if(!floatingBall){
       floatingBall=document.createElement('button');floatingBall.type='button';floatingBall.className='kra-floating-ball';for(const [className,text] of [['kra-ball-hangul','한'],['kra-ball-hanja','漢']]){const glyph=document.createElement('span');glyph.className=className;glyph.textContent=text;glyph.setAttribute('aria-hidden','true');floatingBall.append(glyph);}

@@ -31,6 +31,7 @@ let savedCacheLimit=1000;
 const toolbarHangulOnly=document.querySelector('#toolbarHangulOnly');
 const toolbarDisplay = document.querySelector('#toolbarDisplay');
 const mobileSelectionToolbar = document.querySelector('#mobileSelectionToolbar');
+const ballKoreanOnly = document.querySelector('#ballKoreanOnly');
 const floatingBallEnabled = document.querySelector('#floatingBallEnabled');
 const toolbarBallOnly = document.querySelector('#toolbarBallOnly');
 const hideToolbarOnCompletion = document.querySelector('#hideToolbarOnCompletion');
@@ -45,23 +46,23 @@ const optionsButton = document.querySelector('#optionsButton');
 const status = document.querySelector('#status');
 
 const STRINGS = {
-  'zh-CN': { floatingBall:'可拖动悬浮球（点击打开工具条）',
+  'zh-CN': { ballKoreanOnly:'仅在韩语网页显示悬浮球', floatingBall:'可拖动悬浮球（点击打开工具条）',
     restoreExistingAnnotations:'动态网页兼容：恢复已有标注', recoveryHint:'网页重绘后复用已有结果补回标注，不重新调用模型；与停止自动标注分开控制。',
     title:'韩语汉字·外来语标注', hanjaMode:'汉字词：正文显示汉字，原谚文显示在正上方', loanwordMode:'外来语：在韩文正上方显示原词', copyAnnotation:'只复制上方标注', copyLegend:'复制标注文字时', copyBase:'只复制当前显示的正文', copyAnnotated:'复制正文和标注', copyHangul:'只复制原韩语（谚文）', forceRegenerate:'本次忽略缓存，重新分析文本', mobileToolbar:'启用网页工具条', annotateSelection:'标注所选文字', annotatePage:'一键标注整页', undo:'撤销上次标注', restore:'还原全部', clearCache:'清除标注缓存', apiSettings:'引擎 / API 设置', chooseMode:'请至少启用一种标注。', noSelection:'无法读取当前选区。', selectionStarted:'已开始标注所选文字。', pageStarted:'已开始处理整页。', noUndo:'没有可以撤销的标注。', undoDone:'已撤销最近一次标注。', restored:'已还原当前网页的全部标注。', cacheFailed:'无法清除标注缓存。', cacheCleared:'标注缓存已清除。', copyApplied:'复制模式已实时应用。', copySaved:'设置已保存；当前页面不允许扩展注入。', noTab:'没有找到当前标签页。', scriptFailed:'内容脚本没有正确启动，请刷新当前网页后重试。', apiNotReady:'API 尚未配置或当前会话中的 API Key 不可用，请打开 引擎 / API 设置检查。'
   },
-  'zh-TW': { floatingBall:'可拖曳浮動球（點擊開啟工具列）',
+  'zh-TW': { ballKoreanOnly:'僅在韓語網頁顯示浮動球', floatingBall:'可拖曳浮動球（點擊開啟工具列）',
     restoreExistingAnnotations:'動態網頁相容：恢復已有標註', recoveryHint:'網頁重繪後重用已有結果補回標註，不重新呼叫模型；與停止自動標註分開控制。',
     title:'韓語漢字·外來語標註', hanjaMode:'漢字詞：正文顯示漢字，原諺文顯示在正上方', loanwordMode:'外來語：在韓文正上方顯示原詞', copyAnnotation:'只複製上方標註', copyLegend:'複製標註文字時', copyBase:'只複製目前顯示的正文', copyAnnotated:'複製正文和標註', copyHangul:'只複製原韓語（諺文）', forceRegenerate:'本次忽略快取，重新分析文字', mobileToolbar:'觸控裝置：選取韓文後顯示浮動操作列', annotateSelection:'標註所選文字', annotatePage:'一鍵標註整頁', undo:'復原上次標註', restore:'還原全部', clearCache:'清除標註快取', apiSettings:'引擎 / API 設定', chooseMode:'請至少啟用一種標註。', noSelection:'無法讀取目前選取內容。', selectionStarted:'已開始標註所選文字。', pageStarted:'已開始處理整頁。', noUndo:'沒有可以復原的標註。', undoDone:'已復原最近一次標註。', restored:'已還原目前網頁的全部標註。', cacheFailed:'無法清除標註快取。', cacheCleared:'標註快取已清除。', copyApplied:'複製模式已即時套用。', copySaved:'設定已儲存；目前頁面不允許擴充功能注入。', noTab:'找不到目前分頁。', scriptFailed:'內容腳本未正確啟動，請重新整理目前網頁後再試。', apiNotReady:'API 尚未設定或目前工作階段中的 API Key 不可用，請開啟 引擎 / API 設定檢查。'
   },
-  ja: { floatingBall:'移動できるフローティングボタン',
+  ja: { ballKoreanOnly:'韓国語のページでのみフローティングボタンを表示', floatingBall:'移動できるフローティングボタン',
     restoreExistingAnnotations:'動的ページ対応：既存の注釈を復元', recoveryHint:'ページ再描画後に既存の結果を再表示します。モデルへの再リクエストは行いません。',
     title:'韓国語 漢字・外来語注釈', hanjaMode:'漢字語：本文は漢字で表示し、元のハングルを真上に表示する', loanwordMode:'外来語：ハングルの真上に原語を表示する', copyAnnotation:'上の注釈のみコピー', copyLegend:'注釈付き文字をコピーするとき', copyBase:'現在表示されている本文のみコピー', copyAnnotated:'本文と注釈をコピー', copyHangul:'元の韓国語（ハングル）のみコピー', forceRegenerate:'今回はキャッシュを無視してテキストを再解析', mobileToolbar:'タッチ端末：韓国語を選択したらフローティング操作バーを表示', annotateSelection:'選択範囲を注釈', annotatePage:'ページ全体を注釈', undo:'直前の注釈を元に戻す', restore:'すべて元に戻す', clearCache:'注釈キャッシュを消去', apiSettings:'引擎 / API 設定', chooseMode:'少なくとも1種類の注釈を有効にしてください。', noSelection:'現在の選択範囲を読み取れません。', selectionStarted:'選択範囲の注釈を開始しました。', pageStarted:'ページ全体の処理を開始しました。', noUndo:'元に戻せる注釈がありません。', undoDone:'直前の注釈を元に戻しました。', restored:'このページの注釈をすべて元に戻しました。', cacheFailed:'注釈キャッシュを消去できません。', cacheCleared:'注釈キャッシュを消去しました。', copyApplied:'コピー設定をすぐに適用しました。', copySaved:'設定を保存しました。現在のページには拡張機能を挿入できません。', noTab:'現在のタブが見つかりません。', scriptFailed:'コンテンツスクリプトを起動できませんでした。ページを再読み込みしてください。', apiNotReady:'API が未設定、または現在のセッションで API Key を利用できません。引擎 / API 設定を確認してください。'
   },
-  ko: { floatingBall:'이동 가능한 플로팅 버튼',
+  ko: { ballKoreanOnly:'한국어 페이지에서만 플로팅 버튼 표시', floatingBall:'이동 가능한 플로팅 버튼',
     restoreExistingAnnotations:'동적 웹페이지 호환: 기존 주석 복구', recoveryHint:'페이지가 다시 그려지면 기존 결과로 주석을 복구합니다. 모델에 다시 요청하지 않습니다.',
     title:'한국어 한자·외래어 주석', hanjaMode:'한자어: 본문은 한자로 표시하고 원래 한글은 바로 위에 표시', loanwordMode:'외래어: 한글 바로 위에 원어 표시', copyAnnotation:'위 주석만 복사', copyLegend:'주석된 텍스트를 복사할 때', copyBase:'현재 보이는 본문만 복사', copyAnnotated:'본문과 주석 복사', copyHangul:'원래 한국어(한글)만 복사', forceRegenerate:'이번에는 캐시를 무시하고 텍스트 다시 분석', mobileToolbar:'터치 기기: 한국어 선택 후 플로팅 작업 표시줄 표시', annotateSelection:'선택 영역 주석', annotatePage:'페이지 전체 주석', undo:'마지막 주석 실행 취소', restore:'모두 복원', clearCache:'주석 캐시 지우기', apiSettings:'엔진 / API 설정', chooseMode:'주석 유형을 하나 이상 활성화하세요.', noSelection:'현재 선택 영역을 읽을 수 없습니다.', selectionStarted:'선택 영역 주석을 시작했습니다.', pageStarted:'페이지 전체 처리를 시작했습니다.', noUndo:'실행 취소할 주석이 없습니다.', undoDone:'마지막 주석을 취소했습니다.', restored:'현재 페이지의 모든 주석을 복원했습니다.', cacheFailed:'주석 캐시를 지울 수 없습니다.', cacheCleared:'주석 캐시를 지웠습니다.', copyApplied:'복사 설정을 즉시 적용했습니다.', copySaved:'설정을 저장했습니다. 현재 페이지에는 확장 프로그램을 삽입할 수 없습니다.', noTab:'현재 탭을 찾을 수 없습니다.', scriptFailed:'콘텐츠 스크립트가 시작되지 않았습니다. 페이지를 새로고침하세요.', apiNotReady:'API가 설정되지 않았거나 현재 세션에서 API Key를 사용할 수 없습니다. 엔진 / API 설정을 확인하세요.'
   },
-  en: { floatingBall:'Draggable button: open page toolbar',
+  en: { ballKoreanOnly:'Show the floating button only on Korean pages', floatingBall:'Draggable button: open page toolbar',
     restoreExistingAnnotations:'Dynamic pages: restore existing annotations', recoveryHint:'Restore cached annotations after page redraws without new model requests. Independent of automatic annotation.',
     title:'Korean Hanja & Loanword Annotator', hanjaMode:'Hanja words: show Hanja in the main text and the original Hangul directly above', loanwordMode:'Loanwords: show the source word directly above the Hangul', copyAnnotation:'Copy annotation only', copyLegend:'When copying annotated text', copyBase:'Copy the currently displayed main text only', copyAnnotated:'Copy main text and annotations', copyHangul:'Copy original Korean (Hangul) only', forceRegenerate:'Ignore cache and analyze the text again', mobileToolbar:'Touch devices: show a floating toolbar after selecting Korean text', annotateSelection:'Annotate selection', annotatePage:'Annotate page', undo:'Undo last annotation', restore:'Restore all', clearCache:'Clear annotation cache', apiSettings:'Engine / API settings', chooseMode:'Enable at least one annotation type.', noSelection:'Could not read the current selection.', selectionStarted:'Started annotating the selected text.', pageStarted:'Started processing the page.', noUndo:'There is no annotation to undo.', undoDone:'Undid the most recent annotation.', restored:'Restored all annotations on this page.', cacheFailed:'Could not clear the annotation cache.', cacheCleared:'Annotation cache cleared.', copyApplied:'Copy settings applied immediately.', copySaved:'Settings saved; this page does not allow extension injection.', noTab:'Could not find the active tab.', scriptFailed:'The content script did not start correctly. Reload the page and try again.', apiNotReady:'The API is not configured or the API Key is unavailable in this browser session. Check Engine / API settings.'
   }
@@ -133,6 +134,7 @@ async function init() {
   persistentForceRegenerate.checked=persistentBypass.persistentForceRegenerate===true;
   syncCacheBypassUi();
   mobileSelectionToolbar.checked = uiSettings.mobileSelectionToolbar ?? true;
+  ballKoreanOnly.checked = uiSettings.ballKoreanOnly ?? uiSettings.toolbarHangulOnly ?? true;
   floatingBallEnabled.checked = uiSettings.floatingBallEnabled !== false;
   toolbarBallOnly.checked=uiSettings.toolbarBallOnly===true;
   hideToolbarOnCompletion.checked=uiSettings.hideToolbarOnCompletion!==false;
@@ -180,7 +182,7 @@ uiLocale.addEventListener('change', async () => {
   chrome.runtime.sendMessage({ type: 'REFRESH_CONTEXT_MENU' }).catch(() => {});
 });
 
-for (const input of [...copyModes, hanjaMode, loanwordMode, mobileSelectionToolbar, floatingBallEnabled, toolbarBallOnly, toolbarDisplay, hideToolbarOnCompletion, stopAutoAfterPageComplete, restoreExistingAnnotations, hideToolbarOnFirstManual, clearCacheOnExit, toolbarHangulOnly]) {
+for (const input of [...copyModes, hanjaMode, loanwordMode, mobileSelectionToolbar, floatingBallEnabled, ballKoreanOnly, toolbarBallOnly, toolbarDisplay, hideToolbarOnCompletion, stopAutoAfterPageComplete, restoreExistingAnnotations, hideToolbarOnFirstManual, clearCacheOnExit, toolbarHangulOnly]) {
   input.addEventListener('change', persistNonCopySettings);
 }
 
@@ -192,7 +194,7 @@ async function persistNonCopySettings(event) {
     copyMode:selectedCopyMode(),
     hanjaMode: hanjaMode.checked,
     loanwordMode: loanwordMode.checked,
-    hideToolbarOnCompletion:hideToolbarOnCompletion.checked,toolbarBallOnly:toolbarBallOnly.checked,floatingBallEnabled:floatingBallEnabled.checked, mobileSelectionToolbar: mobileSelectionToolbar.checked, toolbarDisplay:toolbarDisplay.value, toolbarHangulOnly:toolbarHangulOnly.checked, stopAutoAfterPageComplete:stopAutoAfterPageComplete.checked, restoreExistingAnnotations:restoreExistingAnnotations.checked,hideToolbarOnFirstManual:hideToolbarOnFirstManual.checked, clearCacheOnExit:clearCacheOnExit.checked,
+    hideToolbarOnCompletion:hideToolbarOnCompletion.checked,toolbarBallOnly:toolbarBallOnly.checked,floatingBallEnabled:floatingBallEnabled.checked, mobileSelectionToolbar: mobileSelectionToolbar.checked, toolbarDisplay:toolbarDisplay.value, ballKoreanOnly:ballKoreanOnly.checked, toolbarHangulOnly:toolbarHangulOnly.checked, stopAutoAfterPageComplete:stopAutoAfterPageComplete.checked, restoreExistingAnnotations:restoreExistingAnnotations.checked,hideToolbarOnFirstManual:hideToolbarOnFirstManual.checked, clearCacheOnExit:clearCacheOnExit.checked,
     uiLocale: locale
   };
   await chrome.storage.local.set({ uiSettings: next });
@@ -240,7 +242,7 @@ function currentUiSettings(){
   syncToolbarOptions();
   return {hanjaMode:hanjaMode.checked,loanwordMode:loanwordMode.checked,
     copyMode:selectedCopyMode(),deepAnalysis:true,hideToolbarOnCompletion:hideToolbarOnCompletion.checked,toolbarBallOnly:toolbarBallOnly.checked,floatingBallEnabled:floatingBallEnabled.checked,mobileSelectionToolbar:mobileSelectionToolbar.checked,
-    toolbarDisplay:toolbarDisplay.value,toolbarHangulOnly:toolbarHangulOnly.checked,
+    toolbarDisplay:toolbarDisplay.value,ballKoreanOnly:ballKoreanOnly.checked, toolbarHangulOnly:toolbarHangulOnly.checked,
     stopAutoAfterPageComplete:stopAutoAfterPageComplete.checked, restoreExistingAnnotations:restoreExistingAnnotations.checked,hideToolbarOnFirstManual:hideToolbarOnFirstManual.checked,clearCacheOnExit:clearCacheOnExit.checked,uiLocale:locale};
 }
 
@@ -300,7 +302,7 @@ async function saveAndGetRunSettings() {
   if (!modes.hanja && !modes.loanword) throw new Error(t('chooseMode'));
   const settings = { modes, deepAnalysis: true, requestConcurrency: FIXED_CONCURRENCY, forceRegenerate: effectiveForceRegenerate() };
   const {uiSettings:stored={}}=await chrome.storage.local.get('uiSettings');
-  const nextUiSettings = { ...stored, hanjaMode: modes.hanja, loanwordMode: modes.loanword, copyMode:selectedCopyMode(), deepAnalysis: true, hideToolbarOnCompletion:hideToolbarOnCompletion.checked,toolbarBallOnly:toolbarBallOnly.checked,floatingBallEnabled:floatingBallEnabled.checked, mobileSelectionToolbar: mobileSelectionToolbar.checked, toolbarDisplay:toolbarDisplay.value, toolbarHangulOnly:toolbarHangulOnly.checked, stopAutoAfterPageComplete:stopAutoAfterPageComplete.checked, restoreExistingAnnotations:restoreExistingAnnotations.checked,hideToolbarOnFirstManual:hideToolbarOnFirstManual.checked, clearCacheOnExit:clearCacheOnExit.checked, uiLocale: locale };
+  const nextUiSettings = { ...stored, hanjaMode: modes.hanja, loanwordMode: modes.loanword, copyMode:selectedCopyMode(), deepAnalysis: true, hideToolbarOnCompletion:hideToolbarOnCompletion.checked,toolbarBallOnly:toolbarBallOnly.checked,floatingBallEnabled:floatingBallEnabled.checked, mobileSelectionToolbar: mobileSelectionToolbar.checked, toolbarDisplay:toolbarDisplay.value, ballKoreanOnly:ballKoreanOnly.checked, toolbarHangulOnly:toolbarHangulOnly.checked, stopAutoAfterPageComplete:stopAutoAfterPageComplete.checked, restoreExistingAnnotations:restoreExistingAnnotations.checked,hideToolbarOnFirstManual:hideToolbarOnFirstManual.checked, clearCacheOnExit:clearCacheOnExit.checked, uiLocale: locale };
   await chrome.storage.local.set({ uiSettings: nextUiSettings });
   await applyUiSettingsToActivePage(nextUiSettings);
   const apiReady = await chrome.runtime.sendMessage({ type: 'CHECK_ENGINE_READY' });
