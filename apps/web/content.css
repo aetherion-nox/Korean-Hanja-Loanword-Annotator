@@ -87,7 +87,7 @@ html[data-kra-copy-mode="annotation"] .kra-ruby > rt { user-select:text; }
 .kra-manual-review .kra-manual-file[hidden] { display:none !important; }
 
 /* Deliberately subtle: model-origin annotations are not dictionary attestations. */
-ruby.kra-ruby[data-kra-source="model-unverified"] { text-decoration-line:underline !important;text-decoration-style:dotted !important;text-decoration-color:#b57928 !important;text-underline-offset:3px !important; }
+ruby.kra-ruby[data-kra-source="model-unverified"] { text-decoration-line:underline !important;text-decoration-style:dotted !important;text-decoration-color:#b57928 !important;text-underline-offset:3px !important;text-decoration-skip-ink:none !important; }
 html[data-kra-experimental-underline="never"] ruby.kra-ruby[data-kra-source="model-unverified"],
 html[data-kra-experimental-underline="hover"] ruby.kra-ruby[data-kra-source="model-unverified"]:not(:hover) { text-decoration-line:none !important; }
 

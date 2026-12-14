@@ -33,6 +33,8 @@ test('experimental dotted line is appearance only, with default, hover and never
  assert.ok(css.includes('html[data-kra-experimental-underline="hover"] ruby.kra-ruby[data-kra-source="model-unverified"]:not(:hover)'));
  assert.ok(css.includes('html[data-kra-experimental-underline="never"] ruby.kra-ruby[data-kra-source="model-unverified"]'));
  assert.ok(preview.includes('ruby[data-kra-source="model-unverified"]:not(:hover)'));
+ assert.match(css,/ruby\.kra-ruby\[data-kra-source="model-unverified"\]\s*\{[^}]*text-decoration-skip-ink:none\s*!important/);
+ assert.match(preview,/ruby\[data-kra-source="model-unverified"\]\s*\{[^}]*text-decoration-skip-ink:none/);
  assert.ok(content.includes("setAttribute('data-kra-experimental-underline'"));
  assert.ok(content.includes("ruby.title='模型提供的词源，尚未经词典核实'"));
  for(const value of ['always','hover','never'])assert.ok(html.includes('value="'+value+'" data-appearance-i18n="'+value+'"'));

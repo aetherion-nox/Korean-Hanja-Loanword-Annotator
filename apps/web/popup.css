@@ -38,7 +38,7 @@ button.danger-subtle { color:#a50e0e; }
 #persistentForceRow[hidden]{display:none!important}
 
 .annotation-appearance select {display:block;width:100%;margin:4px 0 8px;box-sizing:border-box;}
-.annotation-appearance-preview ruby[data-kra-source="model-unverified"] {text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:#b57928;text-underline-offset:3px;}
+.annotation-appearance-preview ruby[data-kra-source="model-unverified"] {text-decoration-line:underline;text-decoration-style:dotted;text-decoration-color:#b57928;text-underline-offset:3px;text-decoration-skip-ink:none;}
 .annotation-appearance-preview[data-kra-experimental-underline="never"] ruby[data-kra-source="model-unverified"],
 .annotation-appearance-preview[data-kra-experimental-underline="hover"] ruby[data-kra-source="model-unverified"]:not(:hover) {text-decoration-line:none;}
 

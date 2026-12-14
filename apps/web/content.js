@@ -387,6 +387,7 @@
   function applySettings(settings) {
     const wasBallOnly=uiSettings.toolbarBallOnly===true;
     uiSettings={...uiSettings,...settings};
+    if(uiSettings.toolbarHangulOnly===false)uiSettings.ballKoreanOnly=false;
     if(Object.hasOwn(settings,'annotationAppearance')){
       const a=settings.annotationAppearance;
       const percent=(v,min,max,fallback)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v))):fallback;
@@ -438,7 +439,7 @@
 
   // Preserve the old "all pages" preference when upgrading.
   function filterBallByLanguage() {
-    return uiSettings.ballKoreanOnly ?? uiSettings.toolbarHangulOnly ?? true;
+    return uiSettings.toolbarHangulOnly!==false && (uiSettings.ballKoreanOnly ?? true);
   }
 
   function looksKorean(own) {

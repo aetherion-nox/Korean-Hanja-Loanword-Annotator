@@ -11,10 +11,14 @@ export function projectAnnotation(text,annotation){
  if(Array.isArray(annotation.segments)){
   if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||text.slice(start,end)!==surface||!['hanja','loanword','mixed'].includes(type)||!annotation.segments.length)throw Error('Invalid segmented annotation');
   let previous=0,display=surface;const output=[];
+  // Segmented literal origins must retain their unverified source.
+  const experimental=annotation.origin_source==='model-unverified'||String(annotation.entry_id||'').startsWith('experimental:');
   for(const part of annotation.segments){
    if(!part||!Number.isInteger(part.start)||!Number.isInteger(part.end)||part.start<previous||part.end>surface.length||part.end<=part.start||part.segments)throw Error('Invalid origin segments');
    previous=part.end;
-   output.push(...projectAnnotation(text,{...part,start:start+part.start,end:start+part.end}));
+   output.push(...projectAnnotation(text,{...part,
+    ...(experimental?{entry_id:annotation.entry_id||'experimental:'+part.type,origin_source:'model-unverified'}:{}),
+    start:start+part.start,end:start+part.end}));
   }
   for(const part of [...annotation.segments].reverse())display=display.slice(0,part.start)+part.replacement+display.slice(part.end);
   if(display!==replacement)throw Error('Segment replacement mismatch');

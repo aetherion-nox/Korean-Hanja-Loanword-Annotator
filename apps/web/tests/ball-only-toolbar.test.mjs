@@ -46,9 +46,15 @@ test('popup defaults off, links both dependencies, restores preference and persi
   assert.ok(get('toolbarBallOnly'));assert.equal(get('toolbarBallOnly').checked,false);
   assert.equal(get('ballKoreanOnly').checked,true);await change('ballKoreanOnly',false);assert.equal(stored.uiSettings.ballKoreanOnly,false);assert.equal(vm.runInContext('currentUiSettings()',c).ballKoreanOnly,false);
   assert.equal(get('toolbarHangulOnly').checked,true);
-  await change('toolbarHangulOnly',false);await change('ballKoreanOnly',true);
-  assert.equal(stored.uiSettings.toolbarHangulOnly,false);assert.equal(stored.uiSettings.ballKoreanOnly,true);
-  await change('toolbarHangulOnly',true);assert.equal(stored.uiSettings.ballKoreanOnly,true);
+  await change('toolbarHangulOnly',false);
+  assert.equal(get('ballKoreanOnly').disabled,true);assert.equal(get('ballKoreanOnly').checked,false);
+  await change('ballKoreanOnly',true);
+  assert.equal(stored.uiSettings.toolbarHangulOnly,false);assert.equal(stored.uiSettings.ballKoreanOnly,false);
+  await change('toolbarHangulOnly',true);assert.equal(get('ballKoreanOnly').disabled,false);assert.equal(stored.uiSettings.ballKoreanOnly,false);
+  await change('ballKoreanOnly',true);assert.equal(stored.uiSettings.ballKoreanOnly,true);
+  await change('toolbarHangulOnly',false);assert.equal(stored.uiSettings.ballKoreanOnly,false);
+  await change('toolbarHangulOnly',true);assert.equal(get('ballKoreanOnly').checked,false);
+  assert.ok(get('toolbarHangulOnly').compareDocumentPosition(get('ballKoreanOnly')) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
   for(const lang of ['zh-CN','zh-TW','ja','ko','en']){
    vm.runInContext(`locale=${JSON.stringify(lang)};applyLocale()`,c);
    const group=get('toolbarHangulOnly').closest('fieldset');
@@ -71,6 +77,9 @@ test('background defaults off and normalizes inconsistent toolbar dependencies',
  const src=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');const c={normalizeUiLocale:()=> 'zh-CN'};vm.createContext(c);vm.runInContext(src.slice(src.indexOf('function sanitizeUiSettings'),src.indexOf('function normalizeUiLocale')),c);
  assert.equal(c.sanitizeUiSettings({}).toolbarBallOnly,false);assert.equal(c.sanitizeUiSettings({toolbarBallOnly:true}).toolbarBallOnly,true);
  assert.equal(c.sanitizeUiSettings({toolbarBallOnly:true,floatingBallEnabled:false}).toolbarBallOnly,false);assert.equal(c.sanitizeUiSettings({toolbarBallOnly:true,mobileSelectionToolbar:false}).toolbarBallOnly,false);
+ assert.equal(c.sanitizeUiSettings({}).ballKoreanOnly,true);
+ assert.equal(c.sanitizeUiSettings({toolbarHangulOnly:false,ballKoreanOnly:true}).ballKoreanOnly,false);
+ assert.equal(c.sanitizeUiSettings({toolbarHangulOnly:true,ballKoreanOnly:false}).ballKoreanOnly,false);
 });
 test('running tasks cannot bypass ball-only visibility',()=>{
  const dom=new JSDOM('<div id="bar"><button class="kra-mobile-primary"></button></div>');const bar=dom.window.document.getElementById('bar');bar.hidden=true;
@@ -111,6 +120,10 @@ test('Korean page filter follows SPA edits, ignores incidental Hangul and preser
   await p.apply({ballKoreanOnly:false});
   assert.ok(visible());
   await p.apply({ballKoreanOnly:true,toolbarHangulOnly:false});
+  assert.equal(visible(),true);
+  await p.apply({toolbarHangulOnly:true});
+  assert.equal(visible(),true);
+  await p.apply({ballKoreanOnly:true});
   assert.equal(visible(),false);
   text.textContent='뉴스';
   await tick(230);
@@ -126,4 +139,12 @@ test('Korean page filter follows SPA edits, ignores incidental Hangul and preser
   await tick(230);
   assert.equal(visible(),false);
  }finally{p.close();}
+});
+
+
+test('legacy contradictory detection settings load with child unchecked and disabled',async()=>{
+ const dom=new JSDOM(fs.readFileSync(new URL('../popup.html',import.meta.url),'utf8'));
+ const c={document:dom.window.document,console,chrome:{storage:{local:{get:async()=>({uiSettings:{toolbarHangulOnly:false,ballKoreanOnly:true}})}},tabs:{query:async()=>[]},runtime:{sendMessage:async()=>({ok:false})}}};
+ vm.createContext(c);vm.runInContext(fs.readFileSync(new URL('../popup.js',import.meta.url),'utf8'),c);await tick(5);
+ try{const child=dom.window.document.getElementById('ballKoreanOnly');assert.equal(child.disabled,true);assert.equal(child.checked,false);assert.equal(vm.runInContext('currentUiSettings()',c).ballKoreanOnly,false);}finally{dom.window.close();}
 });

@@ -99,17 +99,19 @@ for(const [lang,labels] of Object.entries({
 }))Object.assign(STRINGS[lang],{hideToolbarOnCompletion:labels[0],hideToolbarOnCompletionHint:labels[1]});
 
 for(const [lang,labels] of Object.entries({
- 'zh-CN':['网页检测与显示条件','字符检测：仅在含谚文的网页显示工具条','只检查是否存在谚文，不判断网页主要语言；关闭下方语言检测时，也适用于悬浮球。','语言检测：仅在韩语网页显示悬浮球','判断网页是否为韩语网页，而非仅含少量谚文；只限制悬浮球，不限制工具条。'],
- 'zh-TW':['網頁偵測與顯示條件','字元偵測：僅在含諺文的網頁顯示工具列','只檢查是否存在諺文，不判斷網頁主要語言；關閉下方語言偵測時，也適用於浮動球。','語言偵測：僅在韓語網頁顯示浮動球','判斷網頁是否為韓語網頁，而非僅含少量諺文；只限制浮動球，不限制工具列。'],
- ja:['ページの検出と表示条件','文字検出：ハングルを含むページでのみツールバーを表示','ハングルの有無だけを確認します。下の言語検出を無効にすると、フローティングボタンにも適用されます。','言語検出：韓国語ページでのみフローティングボタンを表示','少量のハングルがあるだけではなく、韓国語ページかどうかを判定します。ツールバーには適用されません。'],
- ko:['웹페이지 감지 및 표시 조건','문자 감지: 한글이 있는 페이지에서만 도구 모음 표시','한글이 있는지만 확인합니다. 아래 언어 감지를 끄면 플로팅 버튼에도 적용됩니다.','언어 감지: 한국어 페이지에서만 플로팅 버튼 표시','일부 한글이 있는지만 보는 것이 아니라 한국어 페이지인지 판단합니다. 도구 모음에는 적용되지 않습니다.'],
- en:['Page detection and visibility','Character detection: show the toolbar only on pages containing Hangul','Checks for Hangul, not the main page language. Also applies to the floating button when language detection below is off.','Language detection: show the floating button only on Korean pages','Detects Korean pages rather than incidental Hangul. Applies only to the floating button, not the toolbar.']
+ 'zh-CN':['网页检测与显示条件','允许仅检测到谚文时显示悬浮球和工具条','只检查是否存在谚文，不判断网页主要语言。关闭后，下方韩语网页检测也会关闭。','仅在韩语网页显示悬浮球','需开启上方谚文检测；进一步判断网页主要语言，只限制悬浮球，不限制工具条。'],
+ 'zh-TW':['網頁偵測與顯示條件','允許僅偵測到諺文時顯示浮動球和工具列','只檢查是否存在諺文，不判斷網頁主要語言。關閉後，下方韓語網頁偵測也會關閉。','僅在韓語網頁顯示浮動球','須開啟上方諺文偵測；進一步判斷網頁主要語言，只限制浮動球，不限制工具列。'],
+ ja:['ページの検出と表示条件','ハングルを検出したページでのみボタンとツールバーを表示する','ハングルの有無だけを確認します。無効にすると、下の韓国語ページ検出も無効になります。','韓国語ページでのみフローティングボタンを表示','上のハングル検出が必要です。ページの主な言語を判定し、フローティングボタンだけに適用します。'],
+ ko:['웹페이지 감지 및 표시 조건','한글이 감지된 페이지에서만 플로팅 버튼과 도구 모음 표시 허용','한글이 있는지만 확인합니다. 끄면 아래 한국어 페이지 감지도 꺼집니다.','한국어 페이지에서만 플로팅 버튼 표시','위의 한글 감지가 필요합니다. 페이지의 주요 언어를 판단하며 플로팅 버튼에만 적용됩니다.'],
+ en:['Page detection and visibility','Allow the floating button and toolbar only when Hangul is detected','Checks for Hangul, not the main page language. Turning this off also turns off Korean-page detection below.','Show the floating button only on Korean pages','Requires Hangul detection above. Checks the main page language and applies only to the floating button, not the toolbar.']
 }))Object.assign(STRINGS[lang],{pageDetectionLegend:labels[0],toolbarHangulOnly:labels[1],toolbarHangulOnlyHint:labels[2],ballKoreanOnly:labels[3],ballKoreanOnlyHint:labels[4]});
 
 function syncToolbarOptions(changed){
  if(changed===toolbarBallOnly&&toolbarBallOnly.checked){floatingBallEnabled.checked=true;mobileSelectionToolbar.checked=true;}
  if(!floatingBallEnabled.checked||!mobileSelectionToolbar.checked)toolbarBallOnly.checked=false;
  toolbarDisplay.disabled=toolbarBallOnly.checked;
+ ballKoreanOnly.disabled=!toolbarHangulOnly.checked;
+ if(ballKoreanOnly.disabled)ballKoreanOnly.checked=false;
 }
 
 for(const [lang,labels] of Object.entries({
@@ -142,7 +144,7 @@ async function init() {
   persistentForceRegenerate.checked=persistentBypass.persistentForceRegenerate===true;
   syncCacheBypassUi();
   mobileSelectionToolbar.checked = uiSettings.mobileSelectionToolbar ?? true;
-  ballKoreanOnly.checked = uiSettings.ballKoreanOnly ?? uiSettings.toolbarHangulOnly ?? true;
+  ballKoreanOnly.checked = uiSettings.toolbarHangulOnly!==false && (uiSettings.ballKoreanOnly ?? true);
   floatingBallEnabled.checked = uiSettings.floatingBallEnabled !== false;
   toolbarBallOnly.checked=uiSettings.toolbarBallOnly===true;
   hideToolbarOnCompletion.checked=uiSettings.hideToolbarOnCompletion!==false;

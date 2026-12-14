@@ -1,4 +1,7 @@
 import {buildReviewPayload} from '../review-payload.js';
+import {literalOriginOption} from '../experimental-options.js';
+import {projectAnnotation} from '../local-engine.js';
+import {compactDomAnnotations} from '../annotation-event.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSentencePipeline} from '../annotation-pipeline.js';
@@ -160,4 +163,17 @@ test('target flags no longer need a separate proposal reservation or field',()=>
  const forbidden=describeBatchBudget(sentence,[{...target0,dictionary_person_name:true},{...target1,scan_only:true}],
   {tier:'512k',manual:true,experimentalHanja:true});
  assert.ok(forbidden.outputTokens<experimental.outputTokens);
+});
+
+
+test('experimental source survives projection of single, multiple and mixed Hanja',()=>{
+ for(const [surface,replacement,expected] of [['수','數',['數']],['문화','文化',['文化']],['치수','치數',['數']],['재확인','재確認',['確認']],['금기도','禁忌도',['禁忌']],['커피도','coffee도',['coffee']]]){
+  const target={surface,context:surface,start:0,end:surface.length,options:[]};
+  const option=literalOriginOption(target,replacement,{experimentalHanja:true,experimentalLoanword:true});assert.ok(option,`${surface} -> ${replacement}`);
+  const projected=compactDomAnnotations(projectAnnotation(surface,{...target,...option}));
+  assert.deepEqual(projected.map(a=>a.replacement),expected);
+  assert.ok(projected.every(a=>a.origin_source==='model-unverified'&&a.entry_id.startsWith('experimental:')));
+ }
+ const dictionary=projectAnnotation('치수',{surface:'치수',start:0,end:2,type:'hanja',replacement:'치數',entry_id:'dictionary:1',segments:[{start:1,end:2,surface:'수',type:'hanja',replacement:'數'}]});
+ assert.notEqual(dictionary[0].origin_source,'model-unverified');
 });
