@@ -45,6 +45,22 @@ test('popup defaults off, links both dependencies, restores preference and persi
   const get=id=>dom.window.document.getElementById(id);const change=async(id,checked)=>{get(id).checked=checked;get(id).dispatchEvent(new dom.window.Event('change'));await tick(5);};
   assert.ok(get('toolbarBallOnly'));assert.equal(get('toolbarBallOnly').checked,false);
   assert.equal(get('ballKoreanOnly').checked,true);await change('ballKoreanOnly',false);assert.equal(stored.uiSettings.ballKoreanOnly,false);assert.equal(vm.runInContext('currentUiSettings()',c).ballKoreanOnly,false);
+  assert.equal(get('toolbarHangulOnly').checked,true);
+  await change('toolbarHangulOnly',false);await change('ballKoreanOnly',true);
+  assert.equal(stored.uiSettings.toolbarHangulOnly,false);assert.equal(stored.uiSettings.ballKoreanOnly,true);
+  await change('toolbarHangulOnly',true);assert.equal(stored.uiSettings.ballKoreanOnly,true);
+  for(const lang of ['zh-CN','zh-TW','ja','ko','en']){
+   vm.runInContext(`locale=${JSON.stringify(lang)};applyLocale()`,c);
+   const group=get('toolbarHangulOnly').closest('fieldset');
+   assert.equal(group,get('ballKoreanOnly').closest('fieldset'));
+   for(const key of ['pageDetectionLegend','toolbarHangulOnly','toolbarHangulOnlyHint','ballKoreanOnly','ballKoreanOnlyHint']){
+    const el=group.querySelector(`[data-i18n="${key}"]`);const label=vm.runInContext(`t(${JSON.stringify(key)})`,c);
+    assert.ok(label&&label!==key);assert.equal(el.textContent,label);
+   }
+   assert.equal(get('toolbarHangulOnly').getAttribute('aria-describedby'),'toolbarHangulOnlyHint');
+   assert.equal(get('ballKoreanOnly').getAttribute('aria-describedby'),'ballKoreanOnlyHint');
+  }
+  vm.runInContext("locale='zh-CN';applyLocale()",c);
   await change('toolbarBallOnly',true);assert.equal(get('floatingBallEnabled').checked,true);assert.equal(get('mobileSelectionToolbar').checked,true);assert.equal(stored.uiSettings.toolbarBallOnly,true);assert.equal(get('toolbarDisplay').disabled,true);
   assert.equal(vm.runInContext('currentUiSettings()',c).toolbarBallOnly,true);await vm.runInContext('saveAndGetRunSettings().catch(()=>{})',c);assert.equal(stored.uiSettings.toolbarBallOnly,true);
   await change('floatingBallEnabled',false);assert.equal(get('toolbarBallOnly').checked,false);assert.equal(stored.uiSettings.toolbarBallOnly,false);assert.equal(get('toolbarDisplay').disabled,false);assert.equal(get('toolbarDisplay').value,'always');

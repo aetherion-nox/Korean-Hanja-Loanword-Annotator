@@ -98,6 +98,14 @@ for(const [lang,labels] of Object.entries({
  ko:['주석 완료 후 도구 모음 자동 접기','정상 완료 후 접습니다. 표시 설정에 따라 텍스트를 선택하거나 활성화된 플로팅 버튼을 눌러 다시 열 수 있습니다.']
 }))Object.assign(STRINGS[lang],{hideToolbarOnCompletion:labels[0],hideToolbarOnCompletionHint:labels[1]});
 
+for(const [lang,labels] of Object.entries({
+ 'zh-CN':['网页检测与显示条件','字符检测：仅在含谚文的网页显示工具条','只检查是否存在谚文，不判断网页主要语言；关闭下方语言检测时，也适用于悬浮球。','语言检测：仅在韩语网页显示悬浮球','判断网页是否为韩语网页，而非仅含少量谚文；只限制悬浮球，不限制工具条。'],
+ 'zh-TW':['網頁偵測與顯示條件','字元偵測：僅在含諺文的網頁顯示工具列','只檢查是否存在諺文，不判斷網頁主要語言；關閉下方語言偵測時，也適用於浮動球。','語言偵測：僅在韓語網頁顯示浮動球','判斷網頁是否為韓語網頁，而非僅含少量諺文；只限制浮動球，不限制工具列。'],
+ ja:['ページの検出と表示条件','文字検出：ハングルを含むページでのみツールバーを表示','ハングルの有無だけを確認します。下の言語検出を無効にすると、フローティングボタンにも適用されます。','言語検出：韓国語ページでのみフローティングボタンを表示','少量のハングルがあるだけではなく、韓国語ページかどうかを判定します。ツールバーには適用されません。'],
+ ko:['웹페이지 감지 및 표시 조건','문자 감지: 한글이 있는 페이지에서만 도구 모음 표시','한글이 있는지만 확인합니다. 아래 언어 감지를 끄면 플로팅 버튼에도 적용됩니다.','언어 감지: 한국어 페이지에서만 플로팅 버튼 표시','일부 한글이 있는지만 보는 것이 아니라 한국어 페이지인지 판단합니다. 도구 모음에는 적용되지 않습니다.'],
+ en:['Page detection and visibility','Character detection: show the toolbar only on pages containing Hangul','Checks for Hangul, not the main page language. Also applies to the floating button when language detection below is off.','Language detection: show the floating button only on Korean pages','Detects Korean pages rather than incidental Hangul. Applies only to the floating button, not the toolbar.']
+}))Object.assign(STRINGS[lang],{pageDetectionLegend:labels[0],toolbarHangulOnly:labels[1],toolbarHangulOnlyHint:labels[2],ballKoreanOnly:labels[3],ballKoreanOnlyHint:labels[4]});
+
 function syncToolbarOptions(changed){
  if(changed===toolbarBallOnly&&toolbarBallOnly.checked){floatingBallEnabled.checked=true;mobileSelectionToolbar.checked=true;}
  if(!floatingBallEnabled.checked||!mobileSelectionToolbar.checked)toolbarBallOnly.checked=false;

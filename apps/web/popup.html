@@ -73,9 +73,13 @@
     <p id="toolbarBallOnlyHint" class="setting-hint" data-i18n="toolbarBallOnlyHint">选中文字时不自动显示；开启时自动启用网页工具条和悬浮球。</p>
     <label class="choice mobile-choice"><input id="mobileSelectionToolbar" type="checkbox" checked><span data-i18n="mobileToolbar">启用网页工具条</span></label>
     <label class="choice"><input id="floatingBallEnabled" type="checkbox" checked><span data-i18n="floatingBall">可拖动悬浮球（点击打开工具条）</span></label>
-    <label class="choice"><input id="ballKoreanOnly" type="checkbox" checked><span data-i18n="ballKoreanOnly">仅在韩语网页显示悬浮球</span></label>
-
-    <label class="choice"><input id="toolbarHangulOnly" type="checkbox" checked><span>仅检测到谚文时显示悬浮球和工具条</span></label>
+    <fieldset>
+      <legend data-i18n="pageDetectionLegend">网页检测与显示条件</legend>
+      <label class="choice compact-choice"><input id="toolbarHangulOnly" type="checkbox" checked aria-describedby="toolbarHangulOnlyHint"><span data-i18n="toolbarHangulOnly">字符检测：仅在含谚文的网页显示工具条</span></label>
+      <p id="toolbarHangulOnlyHint" class="setting-hint" data-i18n="toolbarHangulOnlyHint">只检查是否存在谚文，不判断网页主要语言；关闭下方语言检测时，也适用于悬浮球。</p>
+      <label class="choice compact-choice"><input id="ballKoreanOnly" type="checkbox" checked aria-describedby="ballKoreanOnlyHint"><span data-i18n="ballKoreanOnly">语言检测：仅在韩语网页显示悬浮球</span></label>
+      <p id="ballKoreanOnlyHint" class="setting-hint" data-i18n="ballKoreanOnlyHint">判断网页是否为韩语网页，而非仅含少量谚文；只限制悬浮球，不限制工具条。</p>
+    </fieldset>
 
     <div class="buttons">
       <button id="selectionButton" class="primary" data-i18n="annotateSelection">标注所选文字</button>
