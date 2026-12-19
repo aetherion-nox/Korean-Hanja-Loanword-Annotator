@@ -1,7 +1,11 @@
 import createRuntime from './hymt/hymt.mjs';
 let runtime;
+const errors=[];
 async function boot(){
- const module=await createRuntime();
+ const module=await createRuntime({printErr(line){
+  errors.push(String(line).slice(0,320));
+  if(errors.length>6)errors.shift();
+ }});
  const response=await fetch(new URL('./hymt/model.gguf',import.meta.url));
  if(!response.ok)throw Error('Hy-MT2 model missing');
  const weights=new Uint8Array(await response.arrayBuffer());
@@ -17,5 +21,5 @@ self.onmessage=async({data:{text,lang}})=>{
   const result=runtime.ccall('translate','string',['string'],[prompt]);
   if(!result?.trim())throw Error('Hy-MT2 returned no complete translation');
   self.postMessage({result});
- }catch(error){self.postMessage({error:String(error.message||error)});}
+ }catch(error){self.postMessage({error:[String(error.message||error),...errors].join(' | ')});}
 };

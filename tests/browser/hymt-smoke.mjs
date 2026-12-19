@@ -21,8 +21,13 @@ try{
  });
  await page.reload();
  await page.waitForFunction(()=>document.querySelector('#provider').value==='hymt');
+ await page.evaluate(()=>{document.querySelector('#status').textContent='';});
  await page.click('#testButton');
  try{
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('경제 → 經濟'),null,{timeout:260000});
+  await page.waitForFunction(()=>{
+   const value=document.querySelector('#status').textContent;
+   return value.includes('경제 → 經濟')||value.includes(':')||value.includes('未匹配');
+  },null,{timeout:260000});
+  assert.match(await page.textContent('#status'),/경제 → 經濟/);
  }finally{console.log('Offline API test:',await page.textContent('#status'));}
 }finally{await ctx.close();}

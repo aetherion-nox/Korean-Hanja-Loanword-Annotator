@@ -1,3 +1,5 @@
+#include <exception>
+#include <cstdio>
 #include "llama.h"
 #include <emscripten.h>
 #include <string>
@@ -6,7 +8,7 @@
 static llama_model *model;
 static llama_context *ctx;
 static std::string output;
-extern "C" EMSCRIPTEN_KEEPALIVE int load_model() {
+extern "C" EMSCRIPTEN_KEEPALIVE int load_model() try {
     llama_backend_init();
     auto m = llama_model_default_params();
     m.load_mode = LLAMA_LOAD_MODE_NONE;
@@ -19,8 +21,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE int load_model() {
     p.n_threads = p.n_threads_batch = 1;
     ctx = llama_init_from_model(model, p);
     return ctx != nullptr;
+} catch(const std::exception &e) {
+    fprintf(stderr,"STQ model init: %s\n",e.what());
+    return 0;
 }
-extern "C" EMSCRIPTEN_KEEPALIVE const char *translate(const char *message) {
+extern "C" EMSCRIPTEN_KEEPALIVE const char *translate(const char *message) try {
     auto vocab = llama_model_get_vocab(model);
     llama_memory_clear(llama_get_memory(ctx), true);
     llama_chat_message chat = {"user", message};
@@ -46,5 +51,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char *translate(const char *message) {
         output.append(piece,size);
         if (llama_decode(ctx,llama_batch_get_one(&next,1))) return nullptr;
     }
+    return nullptr;
+} catch(const std::exception &e) {
+    fprintf(stderr,"STQ decode: %s\n",e.what());
     return nullptr;
 }
