@@ -1,9 +1,6 @@
 import {storage} from './browser-storage.js';
 import {copyPlainText} from './clipboard.js';
 import {NO_DICTIONARY_IDENTITY,MASKED_DICTIONARY_IDENTITY} from './no-dictionary-analysis.js';
-if(globalThis.chrome?.runtime?.getManifest?.()?.version_name?.includes('Hy-MT2')){
- await import('./hymt-host.js');
-}
 let worker,hydrated=false,dictionaryAvailable=false,preloaded=false,number=0;const pending=new Map();let queue=Promise.resolve();
 // The offscreen page remains responsive even while synchronous WASM/Python
 // is stuck. Only it can terminate the worker and release the serial queue.

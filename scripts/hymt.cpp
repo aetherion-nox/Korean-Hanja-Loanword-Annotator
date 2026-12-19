@@ -9,7 +9,7 @@ static std::string output;
 extern "C" EMSCRIPTEN_KEEPALIVE int load_model() {
     llama_backend_init();
     auto m = llama_model_default_params();
-    m.use_mmap = false;
+    m.load_mode = LLAMA_LOAD_MODE_NONE;
     m.n_gpu_layers = 0;
     model = llama_model_load_from_file("/model.gguf", m);
     if (!model) return 0;
