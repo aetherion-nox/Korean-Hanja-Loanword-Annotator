@@ -12,7 +12,7 @@
   const providers = [
     ...catalog.providers.slice(0, -1),
     ...(globalThis.chrome?.runtime?.getManifest?.()?.version_name?.includes('Hy-MT2') ? [{
-      id:'hymt',label:'Hy-MT2 · 内置 / Offline',endpoint:'https://hymt.invalid/',
+      id:'hymt',label:'Hy-MT2 · 浏览器本地模型 / Offline',endpoint:'https://hymt.invalid/',
       models:[{id:'Hy-MT2-1.8B-1.25Bit-GGUF',label:'Hy-MT2-1.8B-1.25Bit-GGUF'}]
     }] : []),
     {id:'openrouter', label:'OpenRouter', endpoint:routerBase+'/chat/completions', models:[]},

@@ -1,10 +1,10 @@
 name: Web Hy-MT2 preview
 concurrency:
-  group: web-2-0-6-hymt-preview
+  group: web-2-0-8-hymt-preview
   cancel-in-progress: true
 on:
   push:
-    branches: [web-v2.0.6-hymt]
+    branches: [web-v2.0.8-model-download]
 permissions:
   contents: read
 jobs:
@@ -64,8 +64,8 @@ jobs:
           import json, pathlib
           path=pathlib.Path('apps/web/manifest.json')
           manifest=json.loads(path.read_text())
-          assert manifest['version']=='2.0.6'
-          manifest['version_name']='2.0.6 Hy-MT2 Preview'
+          assert manifest['version']=='2.0.8'
+          manifest['version_name']='2.0.8 Hy-MT2 Preview'
           path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
           page=pathlib.Path('packages/shared/engine-page.html')
           page.write_text(page.read_text()+'<script type="module" src="hymt-host.js"></script>')
@@ -73,6 +73,11 @@ jobs:
           python3 scripts/hymt-layout.py apps/web/hymt
           python3 -m pip download --only-binary=:all: --no-deps opencc-python-reimplemented==0.1.7 -d "$RUNNER_TEMP/opencc"
           python3 scripts/hymt-normalize.py apps/web/hymt "$RUNNER_TEMP/opencc/"*.whl
+          mv apps/web/hymt/model.gguf "$RUNNER_TEMP/Hy-MT2-1.8B-1.25Bit.gguf"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/hyhash" --no-audit --no-fund js-sha256@0.11.1
+          cp "$RUNNER_TEMP/hyhash/node_modules/js-sha256/build/sha256.min.js" apps/web/hymt/
+          cp "$RUNNER_TEMP/hyhash/node_modules/js-sha256/"LICENSE* apps/web/hymt/sha256-LICENSE.txt
+          sed -i '/<script src="options.js"/i\  <script src="hymt/sha256.min.js"></script>' packages/shared/options.html
           python3 scripts/release_inputs.py web "$RUNNER_TEMP/base.zip"
           python3 scripts/build.py web --runtime "$RUNNER_TEMP/base.zip"
       - name: Check offline extension in Chromium
@@ -81,7 +86,9 @@ jobs:
           npm ci --prefix tests/browser --ignore-scripts --no-fund --no-audit
           npm exec --prefix tests/browser -- playwright install --with-deps chromium
           unzip -q dist/*.zip -d "$RUNNER_TEMP/check"
-          xvfb-run -a node tests/browser/hymt-smoke.mjs "$RUNNER_TEMP/check/Korean-Web-Annotator"
+          test ! -f "$RUNNER_TEMP/check/Korean-Web-Annotator/hymt/model.gguf"
+          test "$(stat -c %s dist/*.zip)" -lt 150000000
+          xvfb-run -a node tests/browser/hymt-smoke.mjs "$RUNNER_TEMP/check/Korean-Web-Annotator" "$RUNNER_TEMP/Hy-MT2-1.8B-1.25Bit.gguf"
           xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/base.zip" dist/*.zip
           cd dist
           sha256sum *.zip > SHA256SUMS.txt
@@ -109,9 +116,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=web-v2.0.6
+          tag=web-v2.0.8
           (cd dist && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" dist/Korean-Web-Annotator-v2.0.6.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Web v2.0.6 · Hy-MT2 Offline Preview" --notes-file docs/release-notes-web-2.0.6.md
+          gh release create "$tag" dist/Korean-Web-Annotator-v2.0.8.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Web v2.0.8 · Hy-MT2 Model Manager Preview" --notes-file docs/release-notes-web-2.0.8.md
           gh release view "$tag" --json url,isDraft,isPrerelease,assets | tee "$RUNNER_TEMP/result.json"
           jq -e '.isPrerelease and (.isDraft|not) and (.assets|length==2)' "$RUNNER_TEMP/result.json"
           gh release download "$tag" --dir "$RUNNER_TEMP/verify"

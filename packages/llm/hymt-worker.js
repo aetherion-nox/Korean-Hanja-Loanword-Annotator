@@ -1,3 +1,4 @@
+import {modelStore} from './hymt-store.js';
 import createRuntime from './hymt/hymt.mjs';
 let runtime;
 const errors=[];
@@ -7,9 +8,9 @@ async function boot(){
   errors.push(String(line).slice(0,320));
   if(errors.length>6)errors.shift();
  }});
- const response=await fetch(new URL('./hymt/model.gguf',import.meta.url));
- if(!response.ok)throw Error('Hy-MT2 model missing');
- const weights=new Uint8Array(await response.arrayBuffer());
+ const blob=await modelStore();
+ if(!blob)throw Error('请在 API 设置中下载或导入 Hy-MT2 模型。');
+ const weights=new Uint8Array(await blob.arrayBuffer());
  // STQ1_0 has ID 43 in the pinned runtime. Patch only the in-memory
  // header fields verified at build time against 42-byte/256-value blocks.
  const layout=await (await fetch(new URL('./hymt/layout.json',import.meta.url))).json();

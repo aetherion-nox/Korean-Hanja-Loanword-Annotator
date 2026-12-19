@@ -1,4 +1,6 @@
 {
+  "packages/llm/hymt-store.js": {"target":"hymt-store.js","products":["web"]},
+  "packages/llm/hymt-settings.js": {"target":"hymt-settings.js","products":["web"]},
   "packages/llm/hymt-match.js": {"target":"hymt-match.js","products":["web"]},
   "packages/llm/hymt-host.js": {"target":"hymt-host.js","products":["web"]},
   "packages/llm/hymt-worker.js": {"target":"hymt-worker.js","products":["web"]},

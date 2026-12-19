@@ -1,6 +1,11 @@
 // One worker per offscreen document. Serialize calls to the WASM context.
 let worker,tail=Promise.resolve(),idle;
 const jobs=new Map();
+const deletion=new BroadcastChannel('kra-hymt-delete');
+deletion.onmessage=()=>{
+ for(const job of jobs.values())job.abort();
+ release();
+};
 function release(){worker?.terminate();worker=null;}
 function run(message,signal){
  signal.throwIfAborted();
@@ -24,11 +29,11 @@ function run(message,signal){
 }
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(sender.id!==chrome.runtime.id||sender.tab||message.type!=='KRA_HYMT')return;
- const {id,text,lang,cancel}=message;
+ const {id,text,count,cancel}=message;
  if(cancel){jobs.get(id)?.abort();reply({});return;}
  const controller=new AbortController();
  jobs.set(id,controller);
- const task=tail.then(()=>run({text,lang},controller.signal));
+ const task=tail.then(()=>run({text,count},controller.signal));
  tail=task.catch(()=>{});
  task.then(reply,error=>reply({error:error.message})).finally(()=>jobs.delete(id));
  return true;

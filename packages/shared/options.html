@@ -136,8 +136,27 @@
       <p class="profile-note" data-i18n="profileHint">每个配置分别保存接口、模型和 API Key 保存方式；切换后立即作为当前模型使用。</p>
     </section>
 
-    <p id="hymtNote" class="profile-note" hidden>浏览器本地运行 · 无需密钥。请导入词典并关闭「屏蔽词典义项」。仅用译文匹配词典候选，无法确认时保留原文。首次加载需要较多内存。<br>Offline dictionary review only. No key required.</p>
     <label><span data-i18n="providerLabel">服务商</span><select id="provider"></select></label>
+    <section id="hymtNote" class="profile-panel" hidden>
+      <h3>Hy-MT2 1.8B · 440 MiB</h3>
+      <p class="profile-note">离线审核词典候选，无需密钥。启用时会切换到 API 审核并取消屏蔽词典义项。需已导入词典。</p>
+      <div id="hyStatus" role="status" aria-live="polite">正在检查本地模型…</div>
+      <progress id="hyProgress" hidden max="461860800" value="0"></progress>
+      <div class="buttons">
+        <button id="hyStart" type="button" disabled>下载并启用</button>
+        <button id="hyPick" type="button">本地导入</button>
+        <input type="file" id="hyFile" accept=".gguf" hidden>
+        <button id="hyStop" type="button" hidden>取消</button>
+        <button id="hyDelete" type="button" hidden>删除模型</button>
+      </div>
+      <p class="profile-note">下载时请保持设置页打开。同一扩展覆盖升级可复用模型，卸载或清除扩展数据后需重新下载。</p>
+      <details><summary>下载源与手动下载</summary>
+        <select id="hySource" aria-label="模型下载源">
+          <option value="auto">自动切换（推荐）</option><option>GitHub</option><option>ModelScope</option><option>HuggingFace</option>
+        </select>
+        <a href="https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/model-hymt2-1.8b-1.25bit-v1/Hy-MT2-1.8B-1.25Bit.gguf" target="_blank" rel="noopener noreferrer">下载原版 GGUF</a>
+      </details>
+    </section>
     <div class="buttons">
       <button id="refreshProviderModels" type="button" data-i18n="refreshProviderModels">刷新当前渠道</button>
       <button id="refreshAllModels" type="button" data-i18n="refreshAllModels">刷新全部模型</button>

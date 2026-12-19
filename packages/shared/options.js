@@ -546,6 +546,15 @@ async function requestEndpointPermission(endpoint) {
 }
 
 async function saveConfig(config) {
+  if(config.provider==='hymt'){
+    if(!hySetup||!await (await hySetup).installed())throw Error('请先下载或导入 Hy-MT2 模型。');
+    if(activeProfile()?.provider!=='hymt'){
+      const existingLocal=Object.values(profiles).find(p=>p.provider==='hymt');
+      activeProfileId=existingLocal?.id||'profile-'+crypto.randomUUID();
+      profiles[activeProfileId]??=makeProfile(activeProfileId,'Hy-MT2');
+      profileNameInput.value=profiles[activeProfileId].name;
+    }
+  }
   const existing = activeProfile() || makeProfile(activeProfileId, 'Default');
   const name = profileNameInput.value.trim() || existing.name || 'Default';
   const next = normalizeProfile({
@@ -691,6 +700,19 @@ function refreshLocalReasoning(mode=element('localReasoningMode').value,value=el
   valueSelect.value=values.includes(value)?value:'';
 }
 
+let hySetup;
+async function activateOffline(){
+  if(providerInput.value!=='hymt')return false;
+  const config=await readFormForSave(false);
+  if(config.provider!=='hymt')return false;
+  await saveConfig(config);
+  const switches={enableModelReview:true,manualModelReview:false,maskDictionarySenses:false};
+  await chrome.storage.local.set(switches);
+  for(const [key,value] of Object.entries(switches)){
+    if(element(key))element(key).checked=value;
+  }
+  return true;
+}
 function syncProviderControls() {
   const id=providerInput.value;
   element('routerSettings').hidden=id!=='openrouter';
@@ -700,6 +722,10 @@ function syncProviderControls() {
   const embedded=id==='hymt';
   const note=element('hymtNote');
   if(note)note.hidden=!embedded;
+  if(embedded&&note){
+    hySetup??=import('./hymt-settings.js').then(m=>m.setupModel(activateOffline));
+    hySetup.then(ui=>ui.refresh()).catch(showError);
+  }
   endpointInput.readOnly=embedded||id==='openrouter';
   modelSelect.disabled=embedded;
   element('refreshProviderModels').disabled=embedded;
