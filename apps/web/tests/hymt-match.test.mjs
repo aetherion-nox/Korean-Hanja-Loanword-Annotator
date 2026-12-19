@@ -22,3 +22,11 @@ test('No guesses on ambiguous matches, protected names, substrings or repeated s
 test('Cancellation stops inference',async()=>{
  await assert.rejects(matchTranslations([target('경제','經濟')],index,async()=>'經濟',AbortSignal.abort()),{name:'AbortError'});
 });
+test('Simplified evidence returns original traditional pool and preserves collisions',async()=>{
+ const a=target('경제','經濟');
+ const table={'經':'经','濟':'济'};
+ const run=()=>matchTranslations([a],index,async()=>'经济',undefined,table);
+ assert.equal((await run()).results[0].c,'p2');
+ a.options.push({choice_id:'c1',replacement:'经济',type:'hanja'});
+ assert.equal((await run()).results[0].c,null);
+});

@@ -1,6 +1,7 @@
 // Translate each context once per needed language. Only emit a target's own
 // pooled ID. Never accept generated text as an origin or segmentation edit.
-export async function matchTranslations(targets,index,translate,signal){
+export async function matchTranslations(targets,index,translate,signal,table={}){
+ const fold=s=>Array.from(s,c=>table[c]||c).join('');
  const cache=new Map(),results=[];
  for(const target of targets){
   signal?.throwIfAborted();
@@ -21,7 +22,7 @@ export async function matchTranslations(targets,index,translate,signal){
     const key=lang+'\n'+text;
     if(!cache.has(key))cache.set(key,(await translate(text,lang,signal)).normalize('NFKC'));
     const translated=cache.get(key);
-    const found=hanja?translated.includes(word):
+    const found=hanja?fold(translated).includes(fold(word)):
      new RegExp('(?:^|[^a-z])'+word.replaceAll('.','\\.')+'(?:$|[^a-z])','i').test(translated);
     if(found){
      const pool=Object.keys(index[t]||{}).find(id=>index[t][id].includes(option.choice_id));

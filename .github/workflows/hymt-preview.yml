@@ -71,6 +71,8 @@ jobs:
           page.write_text(page.read_text()+'<script type="module" src="hymt-host.js"></script>')
           PY
           python3 scripts/hymt-layout.py apps/web/hymt
+          python3 -m pip download --only-binary=:all: --no-deps opencc-python-reimplemented==0.1.7 -d "$RUNNER_TEMP/opencc"
+          python3 scripts/hymt-normalize.py apps/web/hymt "$RUNNER_TEMP/opencc/"*.whl
           python3 scripts/release_inputs.py web "$RUNNER_TEMP/base.zip"
           python3 scripts/build.py web --runtime "$RUNNER_TEMP/base.zip"
       - name: Check offline extension in Chromium
