@@ -70,6 +70,7 @@ jobs:
           page=pathlib.Path('packages/shared/engine-page.html')
           page.write_text(page.read_text()+'<script type="module" src="hymt-host.js"></script>')
           PY
+          python3 scripts/hymt-layout.py apps/web/hymt
           python3 scripts/release_inputs.py web "$RUNNER_TEMP/base.zip"
           python3 scripts/build.py web --runtime "$RUNNER_TEMP/base.zip"
       - name: Check offline extension in Chromium

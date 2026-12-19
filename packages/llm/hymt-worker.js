@@ -9,6 +9,14 @@ async function boot(){
  const response=await fetch(new URL('./hymt/model.gguf',import.meta.url));
  if(!response.ok)throw Error('Hy-MT2 model missing');
  const weights=new Uint8Array(await response.arrayBuffer());
+ // STQ1_0 has ID 43 in the pinned runtime. Patch only the in-memory
+ // header fields verified at build time against 42-byte/256-value blocks.
+ const layout=await (await fetch(new URL('./hymt/layout.json',import.meta.url))).json();
+ const view=new DataView(weights.buffer);
+ for(const [pos,old] of layout){
+  if(view.getUint32(pos,true)!==old)throw Error('Hy-MT2 GGUF layout mismatch');
+  view.setUint32(pos,43,true);
+ }
  module.FS.writeFile('/model.gguf',weights,{canOwn:true});
  if(!module.ccall('load_model','number',[],[]))throw Error('Hy-MT2 STQ load failed');
  module.FS.unlink('/model.gguf');
