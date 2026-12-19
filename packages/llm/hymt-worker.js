@@ -8,9 +8,8 @@ async function boot(){
   errors.push(String(line).slice(0,320));
   if(errors.length>6)errors.shift();
  }});
- const blob=await modelStore();
- if(!blob)throw Error('请在 API 设置中下载或导入 Hy-MT2 模型。');
- const weights=new Uint8Array(await blob.arrayBuffer());
+ const weights=await modelStore('load');
+ if(!weights)throw Error('请在 API 设置中下载或导入 Hy-MT2 模型。');
  // STQ1_0 has ID 43 in the pinned runtime. Patch only the in-memory
  // header fields verified at build time against 42-byte/256-value blocks.
  const layout=await (await fetch(new URL('./hymt/layout.json',import.meta.url))).json();

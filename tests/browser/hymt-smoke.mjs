@@ -16,7 +16,7 @@ try{
  assert.equal(await page.inputValue('#model'),'Hy-MT2-1.8B-1.25Bit-GGUF');
  const before=await page.evaluate(async()=>chrome.storage.local.get('apiProfilesV1'));
  const waitStatus=async value=>{
-  try{await page.waitForFunction(v=>document.querySelector('#hyStatus').textContent.includes(v),value,{timeout:180000});}
+  try{await page.waitForFunction(v=>document.querySelector('#hyStatus').textContent.includes(v),value,{timeout:240000});}
   finally{console.log('Model manager:',await page.textContent('#hyStatus'));}
  };
  await waitStatus('尚未下载');

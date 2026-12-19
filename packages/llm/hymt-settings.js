@@ -44,24 +44,23 @@ export function setupModel(activate){
   bar.value=0;
   update();
   try{
-   let blob;
+   let saved;
    if(localFile){
     if(localFile.size!==size)throw Error('文件大小不符，请选择原版 Hy-MT2-1.8B-1.25Bit.gguf');
     say('正在校验本地文件…');
-    blob=await readVerified(localFile.stream(),size,signal,n=>bar.value=n,globalThis.sha256.create());
+    saved=await readVerified(localFile.stream(),size,signal,n=>bar.value=n,globalThis.sha256.create());
    }else if(!await modelStore()){
     const errors=[];
     for(const name of source.value==='auto'?Object.keys(sources):[source.value]){
      signal.throwIfAborted();
-     try{blob=await fetchOne(name,size,signal);break;}
+     try{saved=await fetchOne(name,size,signal);break;}
      catch(e){errors.push(name+' '+e.message);}
     }
     signal.throwIfAborted();
-    if(!blob)throw Error(errors.join(' / ')+'。可改用本地导入。');
+    if(!saved)throw Error(errors.join(' / ')+'。可改用本地导入。');
    }
    signal.throwIfAborted();
    stop.hidden=true;
-   if(blob){say('校验通过，正在保存…');await modelStore('put',blob);}
    ready=true;
    say(await activate()?'已启用 · 离线模型审核 · 需要词典':'已保存。请选择 Hy-MT2 后点击启用。');
   }catch(e){say(signal.aborted?'已取消':e.message);}
@@ -69,7 +68,7 @@ export function setupModel(activate){
  }
  start.onclick=()=>install();
  pick.onclick=()=>file.click();
- file.onchange=()=>{const selected=file.files[0];file.value='';if(selected)install(selected);};
+ file.onchange=()=>{const selected=file.files[0];if(selected)install(selected).finally(()=>{file.value='';});};
  stop.onclick=()=>controller?.abort();
  remove.onclick=async()=>{
   if(!confirm('删除本机 Hy-MT2 模型？保留配置和词典，重新使用时需要下载。'))return;
