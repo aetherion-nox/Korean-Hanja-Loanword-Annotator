@@ -30,9 +30,15 @@ self.onmessage=async({data:{text,lang}})=>{
   self.postMessage({progress:'tokenize'});
   text=text.replaceAll('<｜hy_', 'hy_');
   const prompt=lang==='Traditional Chinese'
-   ? '将以下韩语文本翻译为中文，注意只需要输出翻译后的结果，不要额外解释：\n'+text
+   ? '将以下文本翻译为中文，注意只需要输出翻译后的结果，不要额外解释：\n'+text+'\n中文译文：'
    : 'Translate the following Korean text into English. Only output the translation without any additional explanation:\n'+text;
-  const result=runtime.ccall('translate','string',['string'],[prompt]);
+  const infer=value=>runtime.ccall('translate','string',['string'],[value]);
+  let result=infer(prompt);
+  // Some short Korean inputs default to English despite the target language.
+  // Only retry an unambiguously Latin response, never inject dictionary answers.
+  if(lang==='Traditional Chinese'&&result&&/[a-z]{3}/i.test(result)&&!/[\p{Script=Han}\p{Script=Hangul}]/u.test(result)){
+   result=infer('将以下英文翻译成中文，只输出中文译文：\n'+result.replaceAll('<｜hy_', 'hy_'));
+  }
   if(!result?.trim())throw Error('Hy-MT2 returned no complete translation');
   self.postMessage({result});
  }catch(error){self.postMessage({error:[String(error.message||error),...errors].join(' | ')});}
