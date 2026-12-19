@@ -29,7 +29,9 @@ self.onmessage=async({data:{text,lang}})=>{
   runtime??=await boot();
   self.postMessage({progress:'tokenize'});
   text=text.replaceAll('<｜hy_', 'hy_');
-  const prompt='Translate the following segment into '+lang+', without additional explanation：'+text;
+  const prompt=lang==='Traditional Chinese'
+   ? '将以下韩语文本翻译为中文，注意只需要输出翻译后的结果，不要额外解释：\n'+text
+   : 'Translate the following Korean text into English. Only output the translation without any additional explanation:\n'+text;
   const result=runtime.ccall('translate','string',['string'],[prompt]);
   if(!result?.trim())throw Error('Hy-MT2 returned no complete translation');
   self.postMessage({result});
