@@ -67,7 +67,7 @@ jobs:
           assert manifest['version']=='2.0.6'
           manifest['version_name']='2.0.6 Hy-MT2 Preview'
           path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
-          page=path.parent/"engine-page.html"
+          page=pathlib.Path('packages/shared/engine-page.html')
           page.write_text(page.read_text()+'<script type="module" src="hymt-host.js"></script>')
           PY
           python3 scripts/release_inputs.py web "$RUNNER_TEMP/base.zip"
