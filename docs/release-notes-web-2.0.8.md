@@ -7,3 +7,5 @@
 3. 也可以[下载原版 GGUF](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/model-hymt2-1.8b-1.25bit-v1)并「本地导入」。旧版 2.0.6 用户可直接导入备份中的 hymt/model.gguf。
 
 自动启用 API 审核并取消屏蔽词典义项，保留其他服务商配置。模型按 SHA-256 校验，保存在浏览器本地。保持扩展 ID 和浏览器配置文件不变，后续升级无需重复下载。卸载或清除数据会删除模型。首次载入及手机端推理可能较慢。
+
+若模型返回英文，汉字词仅额外匹配词典已有的完整短英文释义，多个候选命中时保留原文。

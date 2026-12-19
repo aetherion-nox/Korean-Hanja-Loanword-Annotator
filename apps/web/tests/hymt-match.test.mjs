@@ -30,3 +30,15 @@ test('Simplified evidence returns original traditional pool and preserves collis
  a.options.push({choice_id:'c1',replacement:'经济',type:'hanja'});
  assert.equal((await run()).results[0].c,null);
 });
+test('English gloss must be an exact word and unique within the target',async()=>{
+ const a=target('경제','經濟');
+ a.options[0].definitions=['economy'];
+ const run=async value=>(await matchTranslations([a],index,async()=>value)).results[0].c;
+ assert.equal(await run('A growing economy.'),'p2');
+ assert.equal(await run('bioeconomy'),null);
+ a.options.push({...a.options[0],choice_id:'c1',replacement:'經制'});
+ assert.equal(await run('A growing economy.'),null);
+ a.options[0].definitions=[];
+ a.options[1].definitions=['the national economy'];
+ assert.equal(await run('economy'),null);
+});

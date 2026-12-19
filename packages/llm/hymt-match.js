@@ -22,7 +22,16 @@ export async function matchTranslations(targets,index,translate,signal,table={})
     const key=lang+'\n'+text;
     if(!cache.has(key))cache.set(key,(await translate(text,lang,signal)).normalize('NFKC'));
     const translated=cache.get(key);
-    const found=hanja?fold(translated).includes(fold(word)):
+    // Use only complete, short dictionary glosses, never an arbitrary
+    // substring of a definition. The unique-pool check below still applies.
+    const glossMatch=hanja&&!/[\p{Script=Han}\p{Script=Hangul}]/u.test(translated)&&
+     Array.isArray(option.definitions)&&option.definitions.some(value=>{
+      if(typeof value!=='string')return false;
+      const gloss=value.trim().toLowerCase();
+      if(!/^[a-z]{4,}(?: [a-z]+){0,2}$/.test(gloss))return false;
+      return (' '+translated.toLowerCase().replace(/[^a-z]+/g,' ')+' ').includes(' '+gloss+' ');
+     });
+    const found=hanja?(glossMatch||fold(translated).includes(fold(word))):
      new RegExp('(?:^|[^a-z])'+word.replaceAll('.','\\.')+'(?:$|[^a-z])','i').test(translated);
     if(found){
      const pool=Object.keys(index[t]||{}).find(id=>index[t][id].includes(option.choice_id));
