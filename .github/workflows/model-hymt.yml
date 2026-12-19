@@ -1,0 +1,26 @@
+name: Publish pinned Tencent weight
+on:
+  push:
+    branches: [web-v2.0.8-model-download]
+    paths: ['.github/workflows/model-hymt.yml']
+permissions:
+  contents: write
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          set -euo pipefail
+          file=Hy-MT2-1.8B-1.25Bit.gguf
+          tag=model-hymt2-1.8b-1.25bit-v1
+          url=https://huggingface.co/tencent/Hy-MT2-1.8B-1.25Bit-GGUF
+          curl -fLsS --retry 3 "$url/resolve/main/$file" -o "$file"
+          echo "cc497fe8f033b52b3b8b00a7669e9661435432f9d4cd43f7ed24400c01507a93  $file" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cp /usr/share/common-licenses/Apache-2.0 LICENSE.txt
+          gh release create "$tag" "$file" SHA256SUMS.txt LICENSE.txt --target "$GITHUB_SHA" --latest=false --title "Tencent Hy-MT2 1.8B · GGUF model data" --notes "原始权重，非插件安装包。Unmodified Tencent model. Apache-2.0. Source $url"
+          gh release download "$tag" -p "$file" -D check
+          (cd check && sha256sum -c ../SHA256SUMS.txt && stat -c '%s' "$file")
