@@ -29,7 +29,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int load_model() try {
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int choose_digit(const char *message, int count) try {
     auto vocab = llama_model_get_vocab(model);
-    llama_memory_clear(llama_get_memory(ctx), true);
+    static std::vector<llama_token> previous;
     // Exact user-only template from tencent/Hy-MT2-1.8B/chat_template.jinja.
     const std::string input = std::string("<｜hy_begin▁of▁sentence｜><｜hy_User｜>") +
         message + "<｜hy_Assistant｜>";
@@ -37,7 +37,17 @@ extern "C" EMSCRIPTEN_KEEPALIVE int choose_digit(const char *message, int count)
     llama_token tokens[1024];
     int n = llama_tokenize(vocab, input.data(), input.size(), tokens, 1024, false, true);
     if (n <= 0) return -2;
-    if (llama_decode(ctx, llama_batch_get_one(tokens,n))) return -3;
+    // Reuse an exact token prefix and always recompute the final logits.
+    auto memory=llama_get_memory(ctx);
+    int shared=0;
+    while (shared<n-1 && shared<int(previous.size()) && tokens[shared]==previous[shared]) ++shared;
+    if (!shared || !llama_memory_seq_rm(memory,0,shared,-1)) {
+        llama_memory_clear(memory,true);
+        shared=0;
+    }
+    previous.clear();
+    if (llama_decode(ctx, llama_batch_get_one(tokens+shared,n-shared))) return -3;
+    previous.assign(tokens,tokens+n);
     const float *scores = llama_get_logits_ith(ctx, -1);
     if (!scores) return -4;
     // The highest permitted first-token logit is the entire answer.
