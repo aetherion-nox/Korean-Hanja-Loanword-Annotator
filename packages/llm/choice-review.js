@@ -524,6 +524,7 @@ async function reviewBookTargets(config,targets,signal){
  return {accepted,unresolved:pending,errors,...(suspended?{suspended:true}:{})};
 }
 async function requestChoices(config,targets,signal){
+ if(config.provider==='hymt'||config.endpoint==='https://hymt.invalid/')throw Error('Hy-MT2 offline adapter unavailable');
  const {payload,stats:payloadStats,choiceIndex}=buildReviewPayload(config.context,targets,config);
  config.onDiagnostic?.({stage:'request',level:'info',message:`共享请求：${payloadStats.targets} 个词，${payloadStats.sentences} 份句子，${payloadStats.candidates} 个候选；用户输入 ${payloadStats.legacyUserBytes} → ${payloadStats.userBytes} 字节。`});
  const messages=[

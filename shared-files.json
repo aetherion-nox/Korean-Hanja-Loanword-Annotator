@@ -1,4 +1,7 @@
 {
+  "packages/llm/hymt-match.js": {"target":"hymt-match.js","products":["web"]},
+  "packages/llm/hymt-host.js": {"target":"hymt-host.js","products":["web"]},
+  "packages/llm/hymt-worker.js": {"target":"hymt-worker.js","products":["web"]},
   "packages/shared/THIRD_PARTY_NOTICES.md": {
     "target": "THIRD_PARTY_NOTICES.md",
     "products": [

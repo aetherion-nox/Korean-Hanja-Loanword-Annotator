@@ -2,7 +2,9 @@ import {getPersonalDictionary} from './personal-dictionary.js';
 import {createEnginePreloader} from './engine-preload.js';
 import {APPEARANCE_KEY,normalizeAnnotationAppearance} from './annotation-appearance.js';
 import {menuAction} from './context-menu-state.js';
-import {callBrowserEngine,copyTextToClipboard} from './browser-engine-host.js';
+import {matchTranslations} from './hymt-match.js';
+import {buildReviewPayload} from './review-payload.js';
+import {ensurePage,callBrowserEngine,copyTextToClipboard} from './browser-engine-host.js';
 import {configureBrowserEngineHost} from './browser-engine.js';
 configureBrowserEngineHost(callBrowserEngine);
 import './api-profiles.js';
@@ -656,6 +658,23 @@ async function handleUndoContextMenu(info, tab) {
 
 
 
+async function translateOffline(text,lang,signal){
+ await ensurePage();
+ signal?.throwIfAborted();
+ const id=crypto.randomUUID();
+ const cancel=()=>chrome.runtime.sendMessage({type:'KRA_HYMT',id,cancel:true}).catch(()=>{});
+ signal?.addEventListener('abort',cancel,{once:true});
+ try{
+  const reply=await chrome.runtime.sendMessage({type:'KRA_HYMT',id,text,lang});
+  signal?.throwIfAborted();
+  if(!reply?.result)throw Error(reply?.error||'Hy-MT2 worker unavailable');
+  return reply.result;
+ }finally{signal?.removeEventListener('abort',cancel);}
+}
+async function requestHyMT(config,targets,signal){
+ const {choiceIndex}=buildReviewPayload(config.context||'',targets,config);
+ return matchTranslations(targets,choiceIndex,translateOffline,signal);
+}
 async function getApiConfig() {
   await migrateLegacyApiKeyStorage();
   const { PROFILE_STORAGE_KEY, ACTIVE_PROFILE_KEY, SESSION_KEYS_KEY, normalizeProfiles } = globalThis.KRA_API_PROFILES;
@@ -682,6 +701,13 @@ async function getApiConfig() {
   const registry = globalThis.KRA_PROVIDER_REGISTRY;
   const directory = globalThis.KRA_PROVIDER_DIRECTORY;
   const provider = registry.idOf(profile);
+  if(provider==='hymt'){
+    const embedded=registry.get(provider);
+    if(embedded.id!==provider)throw Error('请安装包含 Hy-MT2 的完整预发布包。');
+    return {provider,model:embedded.models[0].id,endpoint:embedded.endpoint,apiKey:'',
+      minConfidence,disableThinking:true,stream:false,paragraphFastPath:false,
+      profileId:profile.id,profileName:profile.name,request:requestHyMT};
+  }
   const url = new URL(registry.endpoint(endpoint,provider));
   if (!apiKey && profile.keyStorageMode === 'encrypted' && profile.encryptedApiKey) {
     throw new Error('当前配置的 API Key 已加密保存但尚未解锁，请在 API 设置中解锁。');
@@ -746,6 +772,10 @@ async function testApi(){
  const target={target_id:'test-id',start:0,end:2,surface:'경제',context:'경제',options:[{choice_id:null,type:'keep',replacement:'경제',entry_id:null,definitions:[]},{choice_id:'c0',type:'hanja',replacement:'經濟',entry_id:1,definitions:['economy']}]};
  const result=await reviewTargets({...config,enableModelReview:true,firstPassOnly:true,onDiagnostic:event=>{if(event.stage==='response-provider')reportedProvider=event.message;}},[target]);
  if(result.accepted.length!==1)throw Error(result.errors?.length ? result.errors.map(e=>`${e.message}: ${e.detail||''}`).join('\n') : 'API did not return a valid dictionary choice ID');
+ if(config.provider==='hymt'){
+   if(result.accepted[0].option.replacement!=='經濟')throw Error('Hy-MT2 未匹配到 經濟');
+   return 'Hy-MT2 · 경제 → 經濟';
+ }
  return reportedProvider || 'API ID protocol test succeeded.';
 }
 async function loadCache(){
@@ -779,10 +809,14 @@ async function runModern(message,post,signal,manualSession,waitForUnfinishedRevi
  const modelConfig=()=>reviewConfiguration(config.manualModelReview===true);
  const continuationModelConfig=mode=>reviewConfiguration(mode==='manual');
   const personalDictionary=await getPersonalDictionary();
-  const allowNoDictionary=personalDictionary.entries.length>0||config.enableModelReview&&(
+  let allowNoDictionary=personalDictionary.entries.length>0||config.enableModelReview&&(
    config.experimentalHanja===true&&message.modes?.hanja===true||
    config.experimentalLoanword===true&&message.modes?.loanword===true);
   const maskDictionarySenses=config.maskDictionarySenses===true;
+  if(config.enableModelReview&&!config.manualModelReview&&(maskDictionarySenses||allowNoDictionary)&&(await getApiConfig()).provider==='hymt'){
+   if(maskDictionarySenses)throw Error('Hy-MT2 需要词典候选，请关闭「屏蔽词典义项」。');
+   if(!personalDictionary.entries.length)allowNoDictionary=false;
+  }
   if(maskDictionarySenses&&!(config.experimentalHanja&&message.modes?.hanja||config.experimentalLoanword&&message.modes?.loanword))throw Error('屏蔽词典义项时，请启用至少一种对应的实验性标注类型。');
   const status=(signal,progress)=>engineStatus(signal,progress,{allowNoDictionary,maskDictionarySenses});
   const analyze=(text,modes,signal,progress)=>analyzeLocal(text,{...modes,allowNoDictionary,maskDictionarySenses},signal,progress);

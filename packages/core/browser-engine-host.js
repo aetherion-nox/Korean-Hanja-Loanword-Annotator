@@ -1,5 +1,5 @@
 let creating;
-async function ensurePage(){
+export async function ensurePage(){
  if(creating)return creating;creating=(async()=>{
   if(!chrome.offscreen)throw Error('此试验版需要支持 offscreen 的 Chromium 浏览器；手机浏览器仍需适配。');
   const contexts=await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT'],documentUrls:[chrome.runtime.getURL('engine-page.html')]});

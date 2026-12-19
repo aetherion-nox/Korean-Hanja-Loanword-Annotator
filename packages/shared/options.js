@@ -490,13 +490,13 @@ async function readFormForSave(requireUsableKey = false) {
   const inputEndpoint = endpointInput.value.trim();
   const endpoint = registry ? registry.endpoint(inputEndpoint,provider) : inputEndpoint;
   const model = modelInput.value.trim();
-  const typedApiKey = apiKeyInput.value.trim();
+  const typedApiKey = provider==='hymt'?'':apiKeyInput.value.trim();
   const rule=selectedModelMetadata()?.rule;
   const capability=rule && ['toggle','required','none'].includes(rule.thinking) && Array.isArray(rule.efforts) ?
     rule : catalog?.resolve({provider:providerInput.value,endpoint,model});
   const disableThinking = capability?.thinking==='required'?false:disableThinkingInput.checked;
   const reasoningEffort=provider==='openrouter'||provider==='ollama'?effortInput.value:capability?.efforts?.includes(effortInput.value)&&!(capability.thinking==='toggle'&&disableThinking)?effortInput.value:'';
-  let keyStorageMode = getStorageMode();
+  let keyStorageMode = provider==='hymt'?'session':getStorageMode();
   const url = new URL(endpoint);
   const isAllowedHttp = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
   if (!registry && url.protocol !== 'https:' && !isAllowedHttp) throw new Error(t('remoteHttps'));
@@ -508,7 +508,7 @@ async function readFormForSave(requireUsableKey = false) {
   const optionalKey=registry ? registry.keyOptional(url,provider) : isAllowedHttp;
   if(optionalKey && originChanged && !typedApiKey)keyStorageMode='session';
   if(!optionalKey&&originChanged&&!typedApiKey&&(sessionKeys[activeProfileId]||existing.localApiKey||existing.encryptedApiKey))throw new Error('接口域名已改变，请输入新服务商的 API Key。 / Endpoint origin changed; enter a new API Key.');
-  const apiKey = typedApiKey || (sameOrigin?(sessionKeys[activeProfileId] || existing.localApiKey || ''):'');
+  const apiKey = provider==='hymt'?'':typedApiKey || (sameOrigin?(sessionKeys[activeProfileId] || existing.localApiKey || ''):'');
   const hasEncrypted = sameOrigin&&Boolean(existing.encryptedApiKey);
   if (!apiKey && !optionalKey && (requireUsableKey || keyStorageMode !== 'encrypted' || !hasEncrypted)) throw new Error(t('needKey'));
 
@@ -536,6 +536,7 @@ async function readFormForSave(requireUsableKey = false) {
 }
 
 async function requestEndpointPermission(endpoint) {
+  if(endpoint==='https://hymt.invalid/')return;
   const url = new URL(endpoint);
   const originPattern = `${url.protocol}//${url.hostname}/*`;
   // v1.1.56.2 requests web hosts in the manifest for cross-origin frames.
@@ -696,7 +697,21 @@ function syncProviderControls() {
   element('routerProvidersRow').hidden=element('routerMode').value!=='only';
   element('localSettings').hidden=!registry.local(id);
   element('ollamaModelDetails').hidden=id!=='ollama';
-  endpointInput.readOnly=id==='openrouter';
+  const embedded=id==='hymt';
+  const note=element('hymtNote');
+  if(note)note.hidden=!embedded;
+  endpointInput.readOnly=embedded||id==='openrouter';
+  modelSelect.disabled=embedded;
+  element('refreshProviderModels').disabled=embedded;
+  for(const node of [endpointInput.closest('label'),apiKeyInput.closest('label'),
+      document.querySelector('input[name="keyStorageMode"]')?.closest('fieldset')]){
+    if(node)node.hidden=embedded;
+  }
+  if(embedded){
+    endpointInput.value=registry.get(id).endpoint;
+    modelInput.value=registry.get(id).models[0].id;
+    apiKeyInput.value='';
+  }
 }
 function directorySummary(entry) {
   const source={ 'service-api':'serviceSource','public-api':'publicSource','bundled-reference':'referenceSource' }[entry.source];
@@ -748,7 +763,7 @@ async function refreshDirectory(config) {
 }
 async function refreshDirectories(all) {
   const configs=new Map();
-  const add=config=>configs.set(JSON.stringify([config.provider,config.endpoint,config.profileId]),config);
+  const add=config=>config.provider!=='hymt'&&configs.set(JSON.stringify([config.provider,config.endpoint,config.profileId]),config);
   try {add(directoryConfig());} catch(error) {if(!all)throw error;}
   if(all){
     const configured=new Set([...configs.values()].map(config=>config.provider));
