@@ -8,7 +8,8 @@ function run(message,signal){
  worker??=new Worker(new URL('./hymt-worker.js',import.meta.url),{type:'module'});
  return new Promise((resolve,reject)=>{
   const stop=()=>finish({error:'Hy-MT2 cancelled'});
-  const timer=setTimeout(()=>finish({error:'Hy-MT2 inference timeout'}),240000);
+  let progress='worker startup';
+  const timer=setTimeout(()=>finish({error:'Hy-MT2 inference timeout: '+progress}),240000);
   function finish(reply){
    clearTimeout(timer);
    signal.removeEventListener('abort',stop);
@@ -17,7 +18,7 @@ function run(message,signal){
   }
   signal.addEventListener('abort',stop,{once:true});
   worker.onerror=e=>finish({error:e.message||'Hy-MT2 worker failed'});
-  worker.onmessage=e=>finish(e.data);
+  worker.onmessage=e=>{if(e.data.progress)progress=e.data.progress;else finish(e.data);};
   worker.postMessage(message);
  });
 }

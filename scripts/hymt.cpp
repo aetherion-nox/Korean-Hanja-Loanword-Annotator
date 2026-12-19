@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <exception>
 #include <cstdio>
 #include "llama.h"
@@ -28,23 +29,25 @@ extern "C" EMSCRIPTEN_KEEPALIVE int load_model() try {
 extern "C" EMSCRIPTEN_KEEPALIVE const char *translate(const char *message) try {
     auto vocab = llama_model_get_vocab(model);
     llama_memory_clear(llama_get_memory(ctx), true);
-    llama_chat_message chat = {"user", message};
-    char prompt[8192];
-    auto tmpl = llama_model_chat_template(model, nullptr);
-    int len = tmpl ? llama_chat_apply_template(tmpl, &chat, 1, true, prompt, sizeof(prompt)) : -1;
-    bool formatted = len > 0 && len < int(sizeof(prompt));
-    std::string input = formatted ? std::string(prompt, len) : std::string(message);
+    // Exact user-only template from tencent/Hy-MT2-1.8B/chat_template.jinja.
+    const std::string input = std::string("<｜hy_begin▁of▁sentence｜><｜hy_User｜>") +
+        message + "<｜hy_Assistant｜>";
+    const std::string stop = "<｜hy_place▁holder▁no▁2｜>";
+    llama_token eos;
+    bool have_stop = llama_tokenize(vocab,stop.data(),stop.size(),&eos,1,false,true)==1;
     llama_token tokens[512];
-    int n = llama_tokenize(vocab, input.data(), input.size(), tokens, 512, !formatted, formatted);
+    int n = llama_tokenize(vocab, input.data(), input.size(), tokens, 512, false, true);
+    EM_ASM({self.postMessage({progress:"prefill "+$0});},n);
     if (n <= 0 || llama_decode(ctx, llama_batch_get_one(tokens,n))) return nullptr;
     output.clear();
-    for (int i=0; i<144; ++i) {
+    for (int i=0; i<std::min(144,2*n+8); ++i) {
+        EM_ASM({self.postMessage({progress:"decode "+$0});},i);
         auto scores = llama_get_logits_ith(ctx, -1);
         if (!scores) return nullptr;
         llama_token next = 0;
         int count = llama_vocab_n_tokens(vocab);
         for (int j=1; j<count; ++j) if (scores[j]>scores[next]) next=j;
-        if (llama_vocab_is_eog(vocab,next)) return output.c_str();
+        if ((have_stop && next==eos) || llama_vocab_is_eog(vocab,next)) return output.c_str();
         char piece[1024];
         int size = llama_token_to_piece(vocab,next,piece,sizeof(piece),0,false);
         if (size<0) return nullptr;

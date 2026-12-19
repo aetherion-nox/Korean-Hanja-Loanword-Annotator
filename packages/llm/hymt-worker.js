@@ -2,6 +2,7 @@ import createRuntime from './hymt/hymt.mjs';
 let runtime;
 const errors=[];
 async function boot(){
+ self.postMessage({progress:"wasm"});
  const module=await createRuntime({printErr(line){
   errors.push(String(line).slice(0,320));
   if(errors.length>6)errors.shift();
@@ -18,6 +19,7 @@ async function boot(){
   view.setUint32(pos,43,true);
  }
  module.FS.writeFile('/model.gguf',weights,{canOwn:true});
+ self.postMessage({progress:'load_model'});
  if(!module.ccall('load_model','number',[],[]))throw Error('Hy-MT2 STQ load failed');
  module.FS.unlink('/model.gguf');
  return module;
@@ -25,6 +27,8 @@ async function boot(){
 self.onmessage=async({data:{text,lang}})=>{
  try{
   runtime??=await boot();
+  self.postMessage({progress:'tokenize'});
+  text=text.replaceAll('<｜hy_', 'hy_');
   const prompt='Translate the following segment into '+lang+', without additional explanation：'+text;
   const result=runtime.ccall('translate','string',['string'],[prompt]);
   if(!result?.trim())throw Error('Hy-MT2 returned no complete translation');
