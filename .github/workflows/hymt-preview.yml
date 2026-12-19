@@ -5,11 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
-  inputs:
+  runtime:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check STQ source and Tencent weights
-        run: |
-          git ls-remote https://github.com/ggml-org/llama.cpp.git refs/pull/22836/head
-          curl -fLsS --retry 3 https://huggingface.co/tencent/Hy-MT2-1.8B-1.25Bit-GGUF/resolve/main/Hy-MT2-1.8B-1.25Bit.gguf -o model.gguf
-          echo 'cc497fe8f033b52b3b8b00a7669e9661435432f9d4cd43f7ed24400c01507a93  model.gguf' | sha256sum -c -
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.12'
+      - run: bash scripts/build-hymt.sh hymt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hymt
+          path: hymt/
+          retention-days: 2
+          compression-level: 0
