@@ -2,7 +2,7 @@ import {getPersonalDictionary} from './personal-dictionary.js';
 import {createEnginePreloader} from './engine-preload.js';
 import {APPEARANCE_KEY,normalizeAnnotationAppearance} from './annotation-appearance.js';
 import {menuAction} from './context-menu-state.js';
-import {matchTranslations} from './hymt-match.js';
+import {selectCandidates} from './hymt-match.js';
 import {buildReviewPayload} from './review-payload.js';
 import {ensurePage,callBrowserEngine,copyTextToClipboard} from './browser-engine-host.js';
 import {configureBrowserEngineHost} from './browser-engine.js';
@@ -658,28 +658,22 @@ async function handleUndoContextMenu(info, tab) {
 
 
 
-async function translateOffline(text,lang,signal){
+async function chooseOffline(text,count,signal){
  await ensurePage();
  signal?.throwIfAborted();
  const id=crypto.randomUUID();
  const cancel=()=>chrome.runtime.sendMessage({type:'KRA_HYMT',id,cancel:true}).catch(()=>{});
  signal?.addEventListener('abort',cancel,{once:true});
  try{
-  const reply=await chrome.runtime.sendMessage({type:'KRA_HYMT',id,text,lang});
+  const reply=await chrome.runtime.sendMessage({type:'KRA_HYMT',id,text,count});
   signal?.throwIfAborted();
-  if(!reply?.result)throw Error(reply?.error||'Hy-MT2 worker unavailable');
+  if(!Number.isInteger(reply?.result))throw Error(reply?.error||'Hy-MT2 worker unavailable');
   return reply.result;
  }finally{signal?.removeEventListener('abort',cancel);}
 }
-let hymtVariants;
 async function requestHyMT(config,targets,signal){
- hymtVariants??=await (await fetch(chrome.runtime.getURL('hymt/ts.json'))).json();
  const {choiceIndex}=buildReviewPayload(config.context||'',targets,config);
- return matchTranslations(targets,choiceIndex,async(text,lang,abort)=>{
-  const output=await translateOffline(text,lang,abort);
-  config.onHyMTTest?.(output);
-  return output;
- },signal,hymtVariants);
+ return selectCandidates(targets,choiceIndex,chooseOffline,signal);
 }
 async function getApiConfig() {
   await migrateLegacyApiKeyStorage();
@@ -774,12 +768,12 @@ async function clearAnnotationCache(){
 async function markCurrentProviderStreamUnstable(){return;}
 async function testApi(){
  const config=await getApiConfig();
- let testTranslation='',reportedProvider='';
+ let reportedProvider='';
  const target={target_id:'test-id',start:0,end:2,surface:'경제',context:'경제',options:[{choice_id:null,type:'keep',replacement:'경제',entry_id:null,definitions:[]},{choice_id:'c0',type:'hanja',replacement:'經濟',entry_id:1,definitions:['economy']}]};
- const result=await reviewTargets({...config,enableModelReview:true,firstPassOnly:true,onHyMTTest:value=>{testTranslation=value;},onDiagnostic:event=>{if(event.stage==='response-provider')reportedProvider=event.message;}},[target]);
+ const result=await reviewTargets({...config,enableModelReview:true,firstPassOnly:true,onDiagnostic:event=>{if(event.stage==='response-provider')reportedProvider=event.message;}},[target]);
  if(result.accepted.length!==1)throw Error(result.errors?.length ? result.errors.map(e=>`${e.message}: ${e.detail||''}`).join('\n') : 'API did not return a valid dictionary choice ID');
  if(config.provider==='hymt'){
-   if(result.accepted[0].option.replacement!=='經濟')throw Error('Hy-MT2 未匹配到 經濟 · '+testTranslation.slice(0,80));
+   if(result.accepted[0].option.replacement!=='經濟')throw Error('Hy-MT2 选择了保留原文（0）');
    return 'Hy-MT2 · 경제 → 經濟';
  }
  return reportedProvider || 'API ID protocol test succeeded.';

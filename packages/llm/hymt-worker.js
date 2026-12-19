@@ -24,14 +24,13 @@ async function boot(){
  module.FS.unlink('/model.gguf');
  return module;
 }
-self.onmessage=async({data:{text,lang}})=>{
+self.onmessage=async({data:{text,count}})=>{
  try{
   runtime??=await boot();
   self.postMessage({progress:'tokenize'});
   text=text.replaceAll('<｜hy_', 'hy_');
-  const prompt='Translate the following segment into '+lang+', without additional explanation：'+text;
-  const result=runtime.ccall('translate','string',['string'],[prompt]);
-  if(!result?.trim())throw Error('Hy-MT2 returned no complete translation');
+  const result=runtime.ccall('choose_digit','number',['string','number'],[text,count]);
+  if(result<0)throw Error('Hy-MT2 candidate scoring failed: '+result);
   self.postMessage({result});
  }catch(error){self.postMessage({error:[String(error.message||error),...errors].join(' | ')});}
 };

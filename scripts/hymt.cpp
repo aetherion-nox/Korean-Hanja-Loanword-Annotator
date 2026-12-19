@@ -1,3 +1,4 @@
+#include <cmath>
 #include <algorithm>
 #include <exception>
 #include <cstdio>
@@ -8,7 +9,7 @@
 
 static llama_model *model;
 static llama_context *ctx;
-static std::string output;
+
 extern "C" EMSCRIPTEN_KEEPALIVE int load_model() try {
     llama_backend_init();
     auto m = llama_model_default_params();
@@ -18,7 +19,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int load_model() try {
     if (!model) return 0;
     auto p = llama_context_default_params();
     p.n_ctx = 1024;
-    p.n_batch = 512;
+    p.n_batch = 1024;
     p.n_threads = p.n_threads_batch = 1;
     ctx = llama_init_from_model(model, p);
     return ctx != nullptr;
@@ -26,36 +27,34 @@ extern "C" EMSCRIPTEN_KEEPALIVE int load_model() try {
     fprintf(stderr,"STQ model init: %s\n",e.what());
     return 0;
 }
-extern "C" EMSCRIPTEN_KEEPALIVE const char *translate(const char *message) try {
+extern "C" EMSCRIPTEN_KEEPALIVE int choose_digit(const char *message, int count) try {
     auto vocab = llama_model_get_vocab(model);
     llama_memory_clear(llama_get_memory(ctx), true);
     // Exact user-only template from tencent/Hy-MT2-1.8B/chat_template.jinja.
     const std::string input = std::string("<｜hy_begin▁of▁sentence｜><｜hy_User｜>") +
         message + "<｜hy_Assistant｜>";
-    const std::string stop = "<｜hy_place▁holder▁no▁2｜>";
-    llama_token eos;
-    bool have_stop = llama_tokenize(vocab,stop.data(),stop.size(),&eos,1,false,true)==1;
-    llama_token tokens[512];
-    int n = llama_tokenize(vocab, input.data(), input.size(), tokens, 512, false, true);
-    EM_ASM({self.postMessage({progress:"prefill "+$0});},n);
-    if (n <= 0 || llama_decode(ctx, llama_batch_get_one(tokens,n))) return nullptr;
-    output.clear();
-    for (int i=0; i<std::min(144,2*n+8); ++i) {
-        EM_ASM({self.postMessage({progress:"decode "+$0});},i);
-        auto scores = llama_get_logits_ith(ctx, -1);
-        if (!scores) return nullptr;
-        llama_token next = 0;
-        int count = llama_vocab_n_tokens(vocab);
-        for (int j=1; j<count; ++j) if (scores[j]>scores[next]) next=j;
-        if ((have_stop && next==eos) || llama_vocab_is_eog(vocab,next)) return output.c_str();
-        char piece[1024];
-        int size = llama_token_to_piece(vocab,next,piece,sizeof(piece),0,false);
-        if (size<0) return nullptr;
-        output.append(piece,size);
-        if (llama_decode(ctx,llama_batch_get_one(&next,1))) return nullptr;
+    if (count < 1 || count > 9) return -1;
+    llama_token tokens[1024];
+    int n = llama_tokenize(vocab, input.data(), input.size(), tokens, 1024, false, true);
+    if (n <= 0) return -2;
+    if (llama_decode(ctx, llama_batch_get_one(tokens,n))) return -3;
+    const float *scores = llama_get_logits_ith(ctx, -1);
+    if (!scores) return -4;
+    // The highest permitted first-token logit is the entire answer.
+    // Do not sample free text or decode a second token.
+    int winner = 0;
+    float best = 0;
+    for (int i=0; i<=count; ++i) {
+        const char digit = '0'+i;
+        llama_token token;
+        if (llama_tokenize(vocab,&digit,1,&token,1,false,false)!=1) return -5;
+        const float score=scores[token];
+        if (!std::isfinite(score)) return -6;
+        if (!i || score>best) { best=score; winner=i; }
+        else if (score==best) winner=0;
     }
-    return nullptr;
+    return winner;
 } catch(const std::exception &e) {
-    fprintf(stderr,"STQ decode: %s\n",e.what());
-    return nullptr;
+    fprintf(stderr,"STQ candidate scoring: %s\n",e.what());
+    return -7;
 }

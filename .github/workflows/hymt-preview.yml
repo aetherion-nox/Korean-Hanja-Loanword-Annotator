@@ -1,10 +1,10 @@
 name: Web Hy-MT2 preview
 concurrency:
-  group: web-2-0-6-hymt-preview
+  group: web-2-0-7-hymt-preview
   cancel-in-progress: true
 on:
   push:
-    branches: [web-v2.0.6-hymt]
+    branches: [web-v2.0.7-hymt-digits]
 permissions:
   contents: read
 jobs:
@@ -64,15 +64,13 @@ jobs:
           import json, pathlib
           path=pathlib.Path('apps/web/manifest.json')
           manifest=json.loads(path.read_text())
-          assert manifest['version']=='2.0.6'
-          manifest['version_name']='2.0.6 Hy-MT2 Preview'
+          assert manifest['version']=='2.0.7'
+          manifest['version_name']='2.0.7 Hy-MT2 Preview'
           path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
           page=pathlib.Path('packages/shared/engine-page.html')
           page.write_text(page.read_text()+'<script type="module" src="hymt-host.js"></script>')
           PY
           python3 scripts/hymt-layout.py apps/web/hymt
-          python3 -m pip download --only-binary=:all: --no-deps opencc-python-reimplemented==0.1.7 -d "$RUNNER_TEMP/opencc"
-          python3 scripts/hymt-normalize.py apps/web/hymt "$RUNNER_TEMP/opencc/"*.whl
           python3 scripts/release_inputs.py web "$RUNNER_TEMP/base.zip"
           python3 scripts/build.py web --runtime "$RUNNER_TEMP/base.zip"
       - name: Check offline extension in Chromium
@@ -90,29 +88,4 @@ jobs:
           name: web-preview
           path: dist/
           compression-level: 0
-          retention-days: 3
-  publish:
-    needs: [regressions, package]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-preview
-          path: dist
-      - name: Publish verified preview only
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag=web-v2.0.6
-          (cd dist && sha256sum -c SHA256SUMS.txt)
-          gh release create "$tag" dist/Korean-Web-Annotator-v2.0.6.zip dist/SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "Web v2.0.6 · Hy-MT2 Offline Preview" --notes-file docs/release-notes-web-2.0.6.md
-          gh release view "$tag" --json url,isDraft,isPrerelease,assets | tee "$RUNNER_TEMP/result.json"
-          jq -e '.isPrerelease and (.isDraft|not) and (.assets|length==2)' "$RUNNER_TEMP/result.json"
-          gh release download "$tag" --dir "$RUNNER_TEMP/verify"
-          (cd "$RUNNER_TEMP/verify" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")
+          retention-days: 30
