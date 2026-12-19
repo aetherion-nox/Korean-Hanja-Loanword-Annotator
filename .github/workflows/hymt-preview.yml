@@ -1,0 +1,15 @@
+name: Web Hy-MT2 preview
+on:
+  push:
+    branches: [web-v2.0.6-hymt]
+permissions:
+  contents: read
+jobs:
+  inputs:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check STQ source and Tencent weights
+        run: |
+          git ls-remote https://github.com/ggml-org/llama.cpp.git refs/pull/22836/head
+          curl -fLsS --retry 3 https://huggingface.co/tencent/Hy-MT2-1.8B-1.25Bit-GGUF/resolve/main/Hy-MT2-1.8B-1.25Bit.gguf -o model.gguf
+          echo 'cc497fe8f033b52b3b8b00a7669e9661435432f9d4cd43f7ed24400c01507a93  model.gguf' | sha256sum -c -
