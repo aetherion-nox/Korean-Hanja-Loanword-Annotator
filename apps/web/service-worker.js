@@ -776,6 +776,7 @@ async function testApi(){
  const config=await getApiConfig();
  let testTranslation='',reportedProvider='';
  const target={target_id:'test-id',start:0,end:2,surface:'경제',context:'경제',options:[{choice_id:null,type:'keep',replacement:'경제',entry_id:null,definitions:[]},{choice_id:'c0',type:'hanja',replacement:'經濟',entry_id:1,definitions:['economy']}]};
+ if(config.provider==='hymt')Object.assign(target,{context:'한국 경제가 성장했다.',start:3,end:5});
  const result=await reviewTargets({...config,enableModelReview:true,firstPassOnly:true,onHyMTTest:value=>{testTranslation=value;},onDiagnostic:event=>{if(event.stage==='response-provider')reportedProvider=event.message;}},[target]);
  if(result.accepted.length!==1)throw Error(result.errors?.length ? result.errors.map(e=>`${e.message}: ${e.detail||''}`).join('\n') : 'API did not return a valid dictionary choice ID');
  if(config.provider==='hymt'){
