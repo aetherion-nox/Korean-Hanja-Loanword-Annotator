@@ -9,6 +9,8 @@ const texts={
  ko:['한자어 판별','엔진 설정 사용','브라우저 오프라인','PC 로컬 서비스','사전이 필요합니다. 한자어 후보만 판별하며 API, 수동 검토 및 실험적 보완은 중단됩니다.','이 PC에서 start.cmd를 먼저 실행하세요.','테스트','준비 완료','서비스를 먼저 시작하세요']
 };
 const labels=()=>texts[document.documentElement.lang]||texts.en;
+let last;
+const lastLabel={'zh-CN':'上次推理','zh-TW':'上次推論',en:'Last run',ja:'前回の推論',ko:'최근 추론'};
 function sync(){
  const [title,off,local,pc,hint,extra,test]=labels();
  document.querySelector('#hanjaWsdTitle').textContent=title;
@@ -17,6 +19,8 @@ function sync(){
  field.options[2].textContent=local+' · CPU';
  field.options[3].textContent=pc+' · CUDA / CPU';
  help.textContent=field.value==='off'?'':hint+(field.value==='cuda'?' '+extra:'');
+ if(last?.backend===field.value&&last.device)
+  help.textContent+=' '+(lastLabel[document.documentElement.lang]||lastLabel.en)+' · '+last.device;
  help.hidden=!help.textContent;
  check.hidden=field.value!=='cuda';check.textContent=test;
  document.querySelector('#maskDictionarySenses').disabled=field.value!=='off';
@@ -41,4 +45,9 @@ check.addEventListener('click',async()=>{
 chrome.storage.local.get('hanjaWsdBackend').then(({hanjaWsdBackend})=>{
  field.value=['browser','cpu','cuda'].includes(hanjaWsdBackend)?hanjaWsdBackend:'off';
  sync();field.disabled=false;
+});
+
+chrome.storage.session?.get('hanjaWsdLast').then(r=>{last=r.hanjaWsdLast;sync();}).catch(()=>{});
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area==='session'&&changes.hanjaWsdLast){last=changes.hanjaWsdLast.newValue;sync();}
 });

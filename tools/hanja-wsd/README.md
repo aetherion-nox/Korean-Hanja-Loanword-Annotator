@@ -1,6 +1,6 @@
 # Hanja-WSD 电脑端服务
 
-这是 Web 2.0.7 的可选加速服务。扩展自带离线 INT8 模型，选择浏览器内置模式时无需安装此服务。
+这是 Web 2.0.7 和 2.0.9 的可选加速服务。扩展自带离线 INT8 模型，选择浏览器内置模式时无需安装此服务。
 
 1. 解压到可写目录。Windows 安装 64 位 Python 3.12 或 3.11，安装时勾选 Python Launcher。使用 NVIDIA 显卡时请安装支持 CUDA 12.6 的驱动。
 2. 双击 start.cmd。首次在当前目录创建 .venv，联网下载 PyTorch、Transformers 和作者的 Base run6 模型，合计需数 GB 空间。默认模型缓存保存在用户目录的 .cache/huggingface 中。

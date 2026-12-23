@@ -56,6 +56,8 @@ async function score(backend,rows,signal){
   const result=await chrome.runtime.sendMessage({type:'KRA_WSD_SCORE',id,rows,backend});
   signal?.throwIfAborted();
   if(!result?.ok)throw Error(result?.error||'浏览器 Hanja-WSD 未响应，请重新加载扩展');
+  // Surface the last real scoring run without storing words or page text.
+  chrome.storage.session?.set({hanjaWsdLast:{backend,device:result.device}}).catch(()=>{});
   return result;
  }finally{signal?.removeEventListener('abort',cancel);}
 }

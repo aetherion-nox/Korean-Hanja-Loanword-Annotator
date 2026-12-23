@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const dir=resolve('.work/web');
 const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,
- args:['--disable-extensions-except='+dir,'--load-extension='+dir]});
+ args:['--disable-webgpu','--disable-extensions-except='+dir,'--load-extension='+dir]});
 try{
  const worker=ctx.serviceWorkers()[0]??await ctx.waitForEvent('serviceworker',{timeout:15000});
  const page=await ctx.newPage();
@@ -25,6 +25,7 @@ try{
  console.log('Chromium offline smoke',JSON.stringify(result));
  for(const r of result){
   assert.ok(r.ok,r.error);
+  assert.equal(r.device,'CPU · WASM INT8');
   for(const scores of r.scores)assert.ok(scores[0]>Math.max(...scores.slice(1)));
  }
  assert.equal(result[0].scores.length,2);
@@ -56,6 +57,9 @@ try{
  console.log('Dictionary inference:',JSON.stringify(evidence));
  assert.ok(evidence.ok,evidence.error);
  assert.ok(evidence.stats.model_accepted>0,'expected at least one ambiguous word to reach WSD');
+ await page.waitForFunction(()=>document.querySelector('#hanjaWsdHelp').textContent.includes('WASM INT8'),null,{timeout:5000});
+ await page.locator('#hanjaWsdBackend').selectOption('cpu');
+ await page.waitForFunction(async()=> (await chrome.storage.local.get('hanjaWsdBackend')).hanjaWsdBackend==='cpu');
  const tab=await ctx.newPage();
  await tab.route('http://127.0.0.1:16999/',r=>r.fulfill({contentType:'text/html; charset=utf-8',
    body:'<!doctype html><html lang="ko"><body><article>'+lines.map(x=>'<p>'+x+'</p>').join('')+'</article></body></html>'}));

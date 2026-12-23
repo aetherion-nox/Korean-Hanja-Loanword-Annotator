@@ -96,3 +96,38 @@ jobs:
         with:
           key: web-release-${{ github.sha }}-${{ github.run_attempt }}
           path: dist
+  draft:
+    if: startsWith(github.event.head_commit.message, 'Stage Web 2.0.9')
+    needs: export
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist
+          fail-on-cache-miss: true
+      - name: Stage and re-download the verified Web preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(jq -r .web versions.json)" = 2.0.9
+          tag=web-v2.0.9
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --draft --prerelease --latest=false \
+            --title 'Web v2.0.9 · 浏览器内置 WebGPU 汉字词消歧' --notes-file docs/release-notes-2.0.9.md
+          mkdir -p "$RUNNER_TEMP/verify"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.0.9" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
+          jq -e --arg sha "$GITHUB_SHA" '.target_commitish==$sha and (.assets|length)==4' "$RUNNER_TEMP/draft.json"
+          for asset in dist/*; do
+            name="$(basename "$asset")"
+            id="$(jq -er --arg name "$name" '.assets[] | select(.name==$name) | .id' "$RUNNER_TEMP/draft.json")"
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/verify/$name"
+          done
+          (cd "$RUNNER_TEMP/verify" && sha256sum -c SHA256SUMS.txt)

@@ -1,5 +1,5 @@
 import {Tokenizer} from './tokenizers.mjs';
-let session,tok,ort,words,scale,pos;
+let session,tok,ort,words,scale,pos,deviceError;
 const asset=name=>new URL(name,import.meta.url).href;
 const gpu=new URL(import.meta.url).searchParams.has('gpu');
 async function read(name){
@@ -31,6 +31,12 @@ async function init(){
   executionProviders:[gpu?'webgpu':'wasm'],graphOptimizationLevel:gpu?'basic':'all',
   externalData:[{path:'weights.bin',data:asset('weights.bin')}]
  });
+ if(gpu){
+  const device=await ort.env.webgpu.device;
+  if(!device)throw Error('WebGPU initialization failed');
+  device.lost.then(()=>{deviceError='WebGPU device lost';});
+  device.addEventListener('uncapturederror',()=>{deviceError='WebGPU execution failed';});
+ }
 }
 const encode=s=>tok.encode(s,{add_special_tokens:false}).ids;
 function pairs({left,surface,right,candidates}){
@@ -50,6 +56,7 @@ function pairs({left,surface,right,candidates}){
 }
 // Leave the full vocabulary in host memory and expand just this batch.
 async function run(batch,len){
+ if(deviceError)throw Error(deviceError);
  const count=batch.length;
  const vectors=new Float32Array(count*len*768);
  const mask=new Float32Array(count*len).fill(-10000);
@@ -66,6 +73,7 @@ async function run(batch,len){
   mask:new ort.Tensor('float32',mask,[count,1,1,len])
  });
  try{
+  if(deviceError)throw Error(deviceError);
   if(scores.data.length!==count||!scores.data.every(Number.isFinite))throw Error('无效模型分数');
   batch.forEach(({output,index},i)=>{output[index]=scores.data[i];});
  }finally{scores.dispose();}
@@ -79,9 +87,9 @@ async function predict(rows){
  // Keep each target together where possible. Sorting reduces attention padding
  // without changing the mapping between scores, candidates and text offsets.
  let batch=[],len=0;
- const cap=gpu?32:12;
+ const capacity=len=>Math.min(gpu?32:12,Math.floor((gpu?1536:1024)/len));
  for(const group of [...groups].sort((a,b)=>b.len-a.len)){
-  const limit=Math.min(cap,Math.floor((gpu?1536:1024)/group.len));
+  const limit=capacity(len||group.len);
   if(batch.length&&(batch.length+group.list.length>limit||len>group.len*1.5)){
    await run(batch,len);
    batch=[];
@@ -89,7 +97,7 @@ async function predict(rows){
   for(const [index,ids] of group.list.entries()){
    if(!batch.length)len=group.len;
    batch.push({ids,index,output:group.output});
-   if(batch.length>=Math.min(cap,Math.floor((gpu?1536:1024)/len))){
+   if(batch.length>=capacity(len)){
     await run(batch,len);batch=[];
    }
   }
