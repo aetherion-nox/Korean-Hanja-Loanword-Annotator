@@ -11,7 +11,7 @@ import './provider-registry.js';
 import './provider-directory.js';
 import './provider-config.js';
 import {webSettings,wsdConfig} from './wsd/review.js';
-import {engineConfig as baseEngineConfig,engineStatus,analyzeLocal,analyzeLocalBatch} from './local-engine.js';
+import {engineConfig,engineStatus,analyzeLocal,analyzeLocalBatch} from './local-engine.js';
 import {reviewTargets} from './choice-review.js';
 import {requestLogger} from './request-log.js';
 import {runSentencePipeline,CACHE_KEY} from './annotation-pipeline.js';
@@ -481,7 +481,7 @@ chrome.webNavigation?.onCommitted?.addListener(details=>{
 // configuration cannot be read. No API key is sent to the page.
 async function wholePageAnalysisStamp(){
  try{
-  const config=await engineConfig();
+  const config=await webEngineConfig();
   const api=config.enableModelReview&&!config.manualModelReview&&!config.wsd?await getApiConfig():null;
   const safeApi=api?{
    endpoint:api.endpoint,model:api.model,provider:api.provider,
@@ -685,8 +685,8 @@ async function handleUndoContextMenu(info, tab) {
 
 
 
-async function engineConfig(){
- const [config,state]=await Promise.all([baseEngineConfig(),chrome.storage.local.get('hanjaWsdBackend')]);
+async function webEngineConfig(){
+ const [config,state]=await Promise.all([engineConfig(),chrome.storage.local.get('hanjaWsdBackend')]);
  return webSettings(config,state.hanjaWsdBackend);
 }
 async function getApiConfig() {
@@ -758,7 +758,7 @@ async function getApiConfig() {
 
 
 
-async function checkReady(){const config=await engineConfig();
+async function checkReady(){const config=await webEngineConfig();
  const personalDictionary=await getPersonalDictionary();
  const allowNoDictionary=personalDictionary.entries.length>0||config.enableModelReview&&(config.experimentalHanja||config.experimentalLoanword);
  const status=await engineStatus(undefined,undefined,{allowNoDictionary,maskDictionarySenses:config.maskDictionarySenses});
@@ -800,7 +800,7 @@ async function loadCache(){
  await cacheLoadPromise;
 }
 async function runModern(message,post,signal,manualSession,waitForUnfinishedReview=null){
- await loadCache();const config=await engineConfig();
+ await loadCache();const config=await webEngineConfig();
  const {uiSettings:cacheSettings={}}=await chrome.storage.local.get('uiSettings');
  const counts=cacheCounts(cache);
  const cacheDiagnostic=(message,detail,level='info')=>post({type:'DIAGNOSTIC',operationId:operationIdForCache,diagnostic:{stage:'cache',level,message,detail:JSON.stringify(detail)}});

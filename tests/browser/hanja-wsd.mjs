@@ -29,4 +29,41 @@ try{
  }
  assert.equal(result[0].scores.length,2);
  assert.equal(result[1].scores.length,1);
+ // Load the verified dictionary binary into the same extension storage as a normal import.
+ await page.evaluate(()=>{
+  const input=document.createElement('input');input.type='file';input.id='testDB';
+  document.body.append(input);
+ });
+ await page.locator('#testDB').setInputFiles(resolve('.work/hanja_dict.db'));
+ await page.evaluate(async()=>{
+  const {storage}=await import('./browser-storage.js');
+  const bytes=await document.querySelector('#testDB').files[0].arrayBuffer();
+  await storage('put','dictionary',bytes);
+ });
+ const lines=['그는 의사를 분명히 밝혔다.','그녀는 아침마다 화장을 한다.','경제 발전을 위해 노력한다.',
+  '정부는 발전소 건설과 경제 발전을 위해 공사를 시작했다.','부인은 그 사실을 부인했다.',
+  '장례식이 끝난 뒤 시신을 화장했다.','교통사고로 다친 환자는 병원에서 의사를 만났다.',
+  '그는 사과를 먹었다.','회사는 자동차를 생산한다.','학생들이 학교에 갔다.'];
+ const evidence=await page.evaluate(async lines=>{
+  const {browserAnalyzeBatch}=await import('./browser-engine.js');
+  const modes={hanja:true,loanword:false,nameProtection:true,filterDictionaryPeople:true,reviewPosFilter:true};
+  const data=await browserAnalyzeBatch(lines,modes);
+  const result=await chrome.runtime.sendMessage({type:'ANNOTATE_BATCH',operationId:'wsd-check',
+    sentences:lines.map((text,i)=>({text,id:'s'+i})),modes,forceRegenerate:true});
+  return {targets:data.map(x=>x.targets.map(t=>[t.surface,t.options.map(o=>o.replacement)])),
+    ok:result.ok,error:result.error,stats:result.stats,annotations:result.results?.map(r=>r.annotations.map(a=>a.replacement))};
+ },lines);
+ console.log('Dictionary inference:',JSON.stringify(evidence));
+ assert.ok(evidence.ok,evidence.error);
+ assert.ok(evidence.stats.model_accepted>0,'expected at least one ambiguous word to reach WSD');
+ const tab=await ctx.newPage();
+ await tab.route('http://127.0.0.1:16999/',r=>r.fulfill({contentType:'text/html; charset=utf-8',
+   body:'<!doctype html><html lang="ko"><body><article>'+lines.map(x=>'<p>'+x+'</p>').join('')+'</article></body></html>'}));
+ await tab.goto('http://127.0.0.1:16999/');
+ await tab.bringToFront();
+ await tab.waitForTimeout(500);
+ const launched=await page.evaluate(()=>chrome.runtime.sendMessage({type:'KRA_START_PAGE_FROM_POPUP',modes:{hanja:true,loanword:false},forceRegenerate:true}));
+ assert.ok(launched.ok,JSON.stringify(launched));
+ await tab.waitForSelector('article ruby[kra-annotated=true]',{timeout:60000});
+ console.log('Real article ruby:',await tab.locator('article ruby').allTextContents());
 }finally{await ctx.close();}

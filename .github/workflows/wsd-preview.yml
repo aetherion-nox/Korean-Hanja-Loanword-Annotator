@@ -64,6 +64,8 @@ jobs:
           set -euo pipefail
           bash tools/hanja-wsd/prepare.sh
           python3 scripts/release_inputs.py web "$RUNNER_TEMP/web.zip"
+          python3 scripts/release_inputs.py hanja dist-dictionary.zip
+          unzip -p dist-dictionary.zip "*hanja_dict.db" > .work/hanja_dict.db
           python3 scripts/build.py web --stage .work/web --runtime "$RUNNER_TEMP/web.zip"
       - name: Web regressions
         run: |
@@ -83,6 +85,16 @@ jobs:
           npm exec --prefix tests/browser -- playwright install --with-deps chromium
           node tests/browser/hanja-wsd.mjs
           xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.7.zip
+      - name: Retain the exact browser-tested packages
+        run: |
+          set -euo pipefail
+          mv dist-dictionary.zip dist/hanja_dict.zip
+          zip -q dist/Hanja-WSD-Desktop-v2.0.7.zip tools/hanja-wsd/{README.md,NOTICE.md,model.py,server.py,start.cmd} LICENSE
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+      - uses: actions/cache/save@v4
+        with:
+          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist
   regression:
     strategy:
       fail-fast: false
@@ -125,3 +137,30 @@ jobs:
             -d '{"rows":[{"left":"그녀는 아침마다 ","surface":"화장","right":"을 한다.","candidates":["化粧","火葬"]}]}' \
             http://127.0.0.1:18791/v1/hanja | tee /tmp/result.json
           jq -e '.scores[0][0] > .scores[0][1]' /tmp/result.json
+  publish:
+    needs: [export, companion, regression]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist
+          fail-on-cache-miss: true
+      - name: Publish and re-download the verified Web preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(jq -r .web versions.json)" = 2.0.7
+          tag=web-v2.0.7
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Web v2.0.7 · Hanja-WSD 汉字词消歧预览' --notes-file docs/release-notes-2.0.7.md
+          gh release download "$tag" --dir "$RUNNER_TEMP/verify"
+          (cd "$RUNNER_TEMP/verify" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")
