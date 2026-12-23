@@ -423,7 +423,9 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
  const progress={modelCompleted:0,modelTotal:0};
  const reportProgress=()=>emit('MODEL_PROGRESS',{...progress,modelPercent:progress.modelTotal?Math.round(100*progress.modelCompleted/progress.modelTotal):100});
  const initialConfig=config;
+ const scorer=config?.candidateScorer;
  const fingerprint=config&&JSON.stringify([
+  ...(scorer?[scorer.cacheId]:[]),
   ...(maskedDictionary&& !message.epubBookSession?['masked-dictionary-v2',identity.dictionary_fingerprint]:[]),
   config.hanjaReadingCheck===true,
   ...(maskedDictionary&&message.epubBookSession?['masked-dictionary-v2',identity.dictionary_fingerprint]:[]),
@@ -442,7 +444,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
   // anything; they sometimes survive as original homograph review targets.
   // Smart segmentation keeps all its placeholders for repair, and explicitly
   // enabled open-ended origin audits remain unaffected.
-  item.reviewableTargets=config&&!experimental&&!smartSegmentation?
+  item.reviewableTargets=scorer?analysis.targets.filter(scorer.eligible):config&&!experimental&&!smartSegmentation?
    analysis.targets.filter(target=>
     filterReviewTarget(target,config).options.some(o=>['hanja','loanword','mixed'].includes(o.type))):
    analysis.targets;
@@ -522,7 +524,18 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
    ' 项，校验失败 '+recoveredRejected+' 项；仅对其余未完成目标发送新请求。'});
  reportProgress();
  const tier=normalizeBatchContextTier(config?.batchContextTier);
- const batches=tier!=='current'?contextReviewBatches(pending,context,{tier,manual:config?.manualReview===true,reviewPosFilter:config?.reviewPosFilter,experimentalHanja:config?.experimentalHanja,experimentalLoanword:config?.experimentalLoanword,dictionaryFree,smartSegmentation:config?.smartSegmentation,manualOutputTokenLimit:config?.manualOutputTokenLimit,apiOutputTokenLimit:config?.apiOutputTokenLimit,matchManualOutputBudget:config?.matchManualOutputBudget!==false}):config?.manualReview?manualReviewBatches(pending,context,{reviewPosFilter:config?.reviewPosFilter,experimentalHanja:config?.experimentalHanja,experimentalLoanword:config?.experimentalLoanword,dictionaryFree,smartSegmentation:config?.smartSegmentation}):sentenceReviewBatches(pending,context);
+ // Dedicated local scorers consume existing candidates directly, with no prompt or token budget.
+ const scorerBatches=[];
+ if(scorer){
+  let rows=[],pairs=0;
+  const flush=()=>{if(rows.length)scorerBatches.push({rows,items:[...new Set(rows.map(r=>r.item))],context:''});rows=[];pairs=0;};
+  for(const item of pending)for(const target of item.result.unresolved){
+   if(pairs+target.options.length>64)flush();
+   rows.push({item,target});pairs+=target.options.length;
+  }
+  flush();
+ }
+ const batches=scorer?scorerBatches:tier!=='current'?contextReviewBatches(pending,context,{tier,manual:config?.manualReview===true,reviewPosFilter:config?.reviewPosFilter,experimentalHanja:config?.experimentalHanja,experimentalLoanword:config?.experimentalLoanword,dictionaryFree,smartSegmentation:config?.smartSegmentation,manualOutputTokenLimit:config?.manualOutputTokenLimit,apiOutputTokenLimit:config?.apiOutputTokenLimit,matchManualOutputBudget:config?.matchManualOutputBudget!==false}):config?.manualReview?manualReviewBatches(pending,context,{reviewPosFilter:config?.reviewPosFilter,experimentalHanja:config?.experimentalHanja,experimentalLoanword:config?.experimentalLoanword,dictionaryFree,smartSegmentation:config?.smartSegmentation}):sentenceReviewBatches(pending,context);
  if(planOnly){
   await emit('REVIEW_PLAN',{planOnly:true,plannedBatches:batches.length,
    plannedTargets:pending.reduce((n,item)=>n+item.result.unresolved.filter(t=>!t.scan_only).length,0),
@@ -730,7 +743,14 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
     if(!config.manualReview)return Promise.all(batch.items.map(item=>publishModel(item)));
    }}:{})
   };
-  const firstReview=await reviewTargets(reviewConfig,targets,signal);
+  let firstReview;
+  if(scorer){
+   const response=await scorer.choose(targets,signal,diagnostic);
+   signal?.throwIfAborted();
+   firstReview=validateChoices(targets,response,{...reviewConfig,discardInvalidReviewResults:false});
+   if(firstReview.unresolved.length)throw Error('Invalid candidate scorer output');
+   await reviewConfig.onAccepted(firstReview.accepted);
+  }else firstReview=await reviewTargets(reviewConfig,targets,signal);
   if(firstReview.suspended===true)manualStopped=true;
   // Web reviewTargets has a bounded retry window (only four attempts when
   // smart segmentation is enabled). EPUB cannot safely export an unfinished

@@ -27,6 +27,14 @@
     <label class="choice"><input id="loanwordMode" type="checkbox" checked><span data-i18n="loanwordMode">外来语：在韩文正上方显示原词</span></label>
     <label class="choice" id="maskDictionarySensesRow" hidden style="display:none" title="不向模型提供词典义项，不使用词典直接转换；仍在本地排除主词典确认的固有词，保留原文明确括注。"><input id="maskDictionarySenses" type="checkbox"><span>屏蔽词典义项（仅实验性词源补全）</span></label>
 
+    <label class="choice" style="flex-wrap:wrap"><span id="hanjaWsdTitle">汉字词消歧</span>
+      <select id="hanjaWsdBackend" disabled style="max-width:100%">
+        <option value="off">沿用引擎设置</option><option value="browser">浏览器内置 · INT8</option><option value="cuda">电脑本机服务 · CUDA / CPU</option>
+      </select>
+    </label>
+    <p id="hanjaWsdHelp" class="setting-hint" hidden></p>
+    <button type="button" id="hanjaWsdCheck" class="link-button" hidden>测试</button>
+    <script type="module" src="wsd/settings.js"></script>
     <fieldset id="annotationAppearancePanel" class="annotation-appearance">
       <legend data-appearance-i18n="heading">标注样式</legend>
         <label for="annotationSize"><span data-appearance-i18n="size">标注大小（相对正文）</span> <output id="annotationSizeValue">75%</output></label>

@@ -29,6 +29,10 @@ def materialize(product, destination):
         shutil.copy2(source, dst)
 
     if product == "web":
+        # Keep the local scorer inside the Web offscreen page only.
+        if (destination / "wsd/host.js").is_file():
+            with (destination / "engine-page.html").open("a") as page:
+                page.write('<script type="module" src="wsd/host.js"></script>')
         # The injection handshake is separate from a provider protocol version.
         # Every extension upgrade must recognize old in-tab scripts and
         # re-inject the currently packaged content script.

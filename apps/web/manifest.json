@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Korean Annotator: Hanja & Loanwords (Web)",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "Dictionary-based Korean Hanja and loanword annotations entirely in your browser, with optional model review.",
   "permissions": [
     "activeTab",

@@ -56,3 +56,37 @@ jobs:
             if(pair.join()!==expected.join())throw Error('Tokenizer differs');
           }
           JS
+      - name: Assemble browser package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash tools/hanja-wsd/prepare.sh
+          python3 scripts/release_inputs.py web "$RUNNER_TEMP/web.zip"
+          python3 scripts/build.py web --stage .work/web --runtime "$RUNNER_TEMP/web.zip"
+      - name: Web regressions
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          cd .work/web
+          npm ci --no-audit --no-fund --ignore-scripts
+          find tests -name 'test_*.py' | sort | while IFS= read -r test; do
+            PYTHONPATH=python/browser-support python "$test"
+          done
+          node --test --test-timeout=120000 tests/*.test.mjs
+      - name: Chromium inference and upgrade smoke
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          npm ci --prefix tests/browser --ignore-scripts --no-fund --no-audit
+          npm exec --prefix tests/browser -- playwright install --with-deps chromium
+          node tests/browser/hanja-wsd.mjs
+          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.7.zip
+  regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [epub,srt]
+    uses: ./.github/workflows/product.yml
+    with:
+      product: ${{ matrix.product }}
