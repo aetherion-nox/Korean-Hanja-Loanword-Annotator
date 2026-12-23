@@ -372,17 +372,28 @@ async function inspectChildFrames(tabId,run,finalPass=false){
     (run.finalizing&&!finalPass)||Date.now()>run.until)return null;
  const list=await chrome.webNavigation.getAllFrames({tabId});
  if(!Array.isArray(list))return {discovered:0,started:0,unavailable:true};
+ let complete=true;
  const report=await dispatchChildFrameBatch(list,{
   started:run.started,concurrency:3,
   ensure:async frame=>ensureContentScriptInFrame(tabId,frame.frameId),
-  probe:async frame=>chrome.tabs.sendMessage(tabId,{type:'KRA_FRAME_PROBE',forceRegenerate:run.forceRegenerate},{frameId:frame.frameId}),
-  start:async frame=>chrome.tabs.sendMessage(tabId,{
+  probe:async frame=>{
+   const reply=await chrome.tabs.sendMessage(tabId,{type:'KRA_FRAME_PROBE',forceRegenerate:run.forceRegenerate},{frameId:frame.frameId});
+   if(!reply?.ok||reply.documentComplete!==true)complete=false;
+   return reply;
+  },
+  start:async frame=>{
+   if(activeFrameScans.get(tabId)!==run)return {ok:false};
+   const reply=await chrome.tabs.sendMessage(tabId,{
    type:'START_ANNOTATION',modes:run.modes,deepAnalysis:true,
    forceRegenerate:run.forceRegenerate,requestConcurrency:4,uiSettings:run.uiSettings,
    analysisSettingsStamp:run.analysisSettingsStamp,
    mergeGroupId:run.groupId,mergeHost:false,autoResume:run.autoResume===true
-  },{frameId:frame.frameId})
+   },{frameId:frame.frameId});
+   if(reply?.ok&&reply.started!==false)run.expectedFrames.add(frame.frameId);
+   return reply;
+  }
  });
+ report.complete=complete&&!report.failed&&!report.inaccessible;
  if(report.started||report.failed||report.inaccessible){
   chrome.tabs.sendMessage(tabId,{type:'KRA_FRAME_DISPATCH_DIAGNOSTIC',
    summary:`子框架扫描：发现 ${report.discovered}，新启动 ${report.started}，无可见韩文 ${report.empty}，无法访问 ${report.inaccessible}，失败 ${report.failed}。`,
@@ -392,7 +403,12 @@ async function inspectChildFrames(tabId,run,finalPass=false){
 }
 function scheduleFrameCollectionFinalization(tabId,run,report=run.lastFrameReport){
  if(activeFrameScans.get(tabId)!==run||run.finalizing)return;
- const delay=nextFrameCollectionDelay({
+ // A START reply and its port registration can arrive in either order.
+ // Only skip the settling window for a loaded, fully registered snapshot.
+ const registered=mergedFrameReviews.state?.(run.groupId)?.frames;
+ const ready=run.mainComplete&&report?.complete&&!run.lastFrameEventAt&&
+  registered&&[...run.expectedFrames].every(id=>registered.includes(id));
+ const delay=ready?0:nextFrameCollectionDelay({
   deadline:run.collectionDeadline,now:Date.now(),
   discovered:report?.discovered||0,unavailable:report?.unavailable===true,
   lastEventAt:run.lastFrameEventAt
@@ -406,6 +422,16 @@ function scheduleFrameCollectionFinalization(tabId,run,report=run.lastFrameRepor
   // the sole shared dictionary/LLM/manual analysis begins.
   run.serial=run.serial.then(async()=>{
    await inspectChildFrames(tabId,run,true);
+   if(activeFrameScans.get(tabId)!==run)return;
+   // A last-pass child may still have a START message in flight.
+   const missing=()=>{const ids=mergedFrameReviews.state?.(run.groupId)?.frames;
+    return ids&&[...run.expectedFrames].some(id=>!ids.includes(id));};
+   if(missing())await new Promise(resolve=>{
+    const timeout=setTimeout(resolve,Math.max(0,run.collectionDeadline-Date.now()));
+    run.onJoin=()=>{if(!missing()){clearTimeout(timeout);resolve();}};
+   });
+   run.onJoin=null;
+   if(activeFrameScans.get(tabId)!==run)return;
    mergedFrameReviews.finalize(run.groupId).catch(error=>
     console.warn('[KRA merged frame review]',error.message));
   }).catch(error=>{
@@ -515,6 +541,8 @@ async function startWholePageForTab(tabId,settings){
   mergedFrameReviews.abort(groupId,main?.error||'无法启动整页标注。');
   throw new Error(main?.error||'无法启动整页标注。');
  }
+ run.mainComplete=main.documentComplete===true;
+ run.expectedFrames=new Set(main.started===true?[0]:[]);
  activeFrameScans.set(tabId,run);
  run.serial=run.serial.then(()=>inspectChildFrames(tabId,run));
  const children=await run.serial.catch(error=>{
@@ -946,6 +974,11 @@ function handleStreamingPort(port){
     if(!Number.isInteger(item.tabId)||!Number.isInteger(item.frameId))
      throw Error('Missing trusted sender frame identity');
     mergedFrameReviews.join(groupId,{...item,message});
+    const scan=activeFrameScans.get(item.tabId);
+    if(scan?.groupId===groupId){
+     if(scan.finalizing)scan.onJoin?.();
+     else if(scan.lastFrameReport)scheduleFrameCollectionFinalization(item.tabId,scan);
+    }
    }catch(error){
     post({type:'ERROR',operationId,error:error.message});
    }

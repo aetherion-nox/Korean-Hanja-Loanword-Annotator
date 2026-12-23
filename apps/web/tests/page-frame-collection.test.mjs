@@ -38,7 +38,7 @@ test('unavailable frame inventory retains the original full safe wait',()=>{
  }),4700);
 });
 
-function fixture(initialFrames=[{frameId:0,url:'https://fixture.test/a',documentId:'main'}]){
+function fixture(initialFrames=[{frameId:0,url:'https://fixture.test/a',documentId:'main'}],ready=false){
  const source=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
  const start=source.indexOf('async function inspectChildFrames(');
  const end=source.indexOf('async function startPageFromPopup(',start);
@@ -52,6 +52,7 @@ function fixture(initialFrames=[{frameId:0,url:'https://fixture.test/a',document
  };
  const activeFrameScans=new Map();
  const coordinator={
+  state:()=>({frames:starts.map(x=>x.frameId)}),
   open:(id,tabId)=>runs.push({type:'open',id,tabId}),
   finalize:id=>{runs.push({type:'finalize',id});return Promise.resolve();},
   abort:(id,message)=>{runs.push({type:'abort',id,message});}
@@ -60,9 +61,9 @@ function fixture(initialFrames=[{frameId:0,url:'https://fixture.test/a',document
   sendMessage:async(tabId,message,{frameId}={})=>{
    if(message.type==='START_ANNOTATION'){
     starts.push({frameId,group:message.mergeGroupId,host:message.mergeHost});
-    return {ok:true,started:true};
+    return {ok:true,started:true,documentComplete:ready};
    }
-   if(message.type==='KRA_FRAME_PROBE')return {ok:true,eligible:true};
+   if(message.type==='KRA_FRAME_PROBE')return {ok:true,eligible:true,documentComplete:ready};
    return {ok:true};
   }
  }};
@@ -162,4 +163,28 @@ test('navigation of the main page aborts collection and prevents stale result ap
  assert.equal(f.runs.filter(x=>x.type==='finalize').length,0);
  assert.equal(f.runs.filter(x=>x.type==='abort').length,1);
  assert.equal(f.ctx.activeFrameScans.size,0);
+});
+
+for(const child of [false,true])test('loaded page skips quiet timer after all ports register, child='+child,async()=>{
+ const f=fixture([{frameId:0},...(child?[{frameId:5}]:[])],true);
+ await f.begin();
+ assert.equal([...f.timers.values()][0].at,f.clock.now);
+ await f.advance(0);
+ assert.equal(f.runs.filter(r=>r.type==='finalize').length,1);
+ assert.deepEqual(f.getFrameIds(),child?[0,5]:[0]);
+});
+test('complete document still waits for a delayed port and includes a final-pass frame',async()=>{
+ const f=fixture(undefined,true);
+ let frames=[];
+ f.ctx.mergedFrameReviews.state=()=>({frames});
+ await f.begin();
+ assert.equal([...f.timers.values()][0].at-f.clock.now,FRAME_COLLECTION_SINGLE_QUIET_MS);
+ f.setFrames([{frameId:0},{frameId:7}]);
+ await f.advance(FRAME_COLLECTION_SINGLE_QUIET_MS);
+ assert.deepEqual(f.getFrameIds(),[0,7]);
+ assert.equal(f.runs.length,1);
+ frames=[0,7];
+ f.ctx.activeFrameScans.get(10).onJoin();
+ await f.flush();
+ assert.equal(f.runs.filter(r=>r.type==='finalize').length,1);
 });

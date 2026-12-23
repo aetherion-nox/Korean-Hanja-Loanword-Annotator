@@ -1,0 +1,42 @@
+name: Web stable 2.0.6
+on:
+  push:
+    branches: [release/web-v2.0.6-stable]
+permissions:
+  contents: read
+concurrency:
+  group: korean-annotator-release
+  cancel-in-progress: false
+jobs:
+  test:
+    uses: ./.github/workflows/product.yml
+    with:
+      product: web
+  publish:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and verify the Web release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=web-v2.0.6-stable
+          test "$(jq -r .web versions.json)" = 2.0.6
+          python3 scripts/release_inputs.py web "$RUNNER_TEMP/runtime.zip"
+          python3 scripts/build.py web --runtime "$RUNNER_TEMP/runtime.zip"
+          python3 scripts/release_inputs.py hanja dist/hanja_dict.zip
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          ! gh release view "$tag" >/dev/null 2>&1 || exit 1
+          test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title 'Web v2.0.6 · 整页标注启动加速' --notes-file docs/release-notes-2.0.6.md --latest
+          gh release download "$tag" --dir "$RUNNER_TEMP/verify"
+          (cd "$RUNNER_TEMP/verify" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")

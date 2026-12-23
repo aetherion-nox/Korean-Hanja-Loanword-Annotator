@@ -8,7 +8,7 @@
 
 | 拡張機能 | 用途 | ZIP を直接ダウンロード | ガイド |
 | --- | --- | --- | --- |
-| ウェブ版 | 韓国語のウェブページで漢字や外来語の原語を本文に表示します。 | [Web v2.0.4 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.4/Korean-Web-Annotator-v2.0.4.zip) | [詳しい使い方](apps/web/README.md) |
+| ウェブ版 | 韓国語のウェブページで漢字や外来語の原語を本文に表示します。 | [Web v2.0.6 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/Korean-Web-Annotator-v2.0.6.zip) | [詳しい使い方](apps/web/README.md) |
 | EPUB 版 | 韓国語の電子書籍全体に注釈を付け、章構成を保った EPUB を書き出します。 | [EPUB v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.0/Korean-EPUB-Annotator-v2.0.0.zip) | [詳しい使い方](apps/epub/README.md) |
 | SRT 字幕版 | 韓国語・二言語字幕に注釈を付け、タイムコードと他言語の行を残します。 | [SRT v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.0/Korean-SRT-Annotator-v2.0.0.zip) | [詳しい使い方](apps/srt/README.md) |
 
@@ -26,7 +26,7 @@
 
 作成済み辞書は ZIP を展開して DB を読み込みます。国立国語院の公式 JSON 辞書は ZIP のまま読み込めます。
 
-- [作成済み辞書 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.4/hanja_dict.zip)
+- [作成済み辞書 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/hanja_dict.zip)
 - [公式辞書ダウンロード](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## モデルによる確認（任意）

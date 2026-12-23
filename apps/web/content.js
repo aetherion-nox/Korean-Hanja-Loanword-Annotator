@@ -3320,7 +3320,7 @@
         restrictToSelection:true, progressiveAnnotation:task.progressive, modes,
         forceRegenerate:Boolean(message.forceRegenerate),reviewAll:message.reviewAll===true });
     } catch (error) { finishTask(task); status(error.message || '无法启动分析', 0); return { ok: false, error: error.message }; }
-    return { ok: true, started: true };
+    return { ok: true, started: true, documentComplete:document.readyState==='complete' };
   }
 
   chrome.runtime.onMessage.addListener((message, _sender, respond) => {
@@ -3330,7 +3330,7 @@
       case 'KRA_PING': respond({ ok: true, version: VERSION }); break;
       case 'KRA_CONTEXT_STATE': respond(contextState()); break;
       case 'KRA_HISTORY_STATE': respond(latestUndoState()); break;
-      case 'KRA_FRAME_PROBE': respond(probeKoreanFrame(message.forceRegenerate===true)); break;
+      case 'KRA_FRAME_PROBE': respond({...probeKoreanFrame(message.forceRegenerate===true),documentComplete:document.readyState==='complete'}); break;
       case 'KRA_MANUAL_OFFLINE_FRAME':
         applyMergedOfflineFrame(message).then(respond,error=>respond({ok:false,error:String(error.message||error)}));
         return true;
