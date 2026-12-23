@@ -1,0 +1,40 @@
+name: Retain Web 2.0.5, stable 2.0.6 and preview 2.0.7
+on:
+  push:
+    branches: [maintenance/archive-web-dec23]
+permissions:
+  contents: write
+concurrency:
+  group: korean-annotator-release
+  cancel-in-progress: false
+jobs:
+  draft-old-web:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'aetherion-nox/Korean-Hanja-Loanword-Annotator'
+    steps:
+      - name: Check IDs, retain all assets and turn five prior Web releases into drafts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$root?per_page=100" > before.json
+          python3 - <<'PY'
+          import json
+          from subprocess import check_output
+          existing = {r['id']:r for r in json.load(open('before.json'))}
+          keep = {482809549: ('web-v2.0.5',False),494294452: ('web-v2.0.6-stable',False),494308173: ('web-v2.0.7',True)}
+          targets = {467574549:'web-v2.0.2',468681540:'web-v2.0.3',480484140:'web-v2.0.4',488875060:'web-v2.0.6',489022281:'web-v2.0.8'}
+          for rid,(tag,pre) in keep.items():
+              rec=existing[rid]
+              assert rec['tag_name']==tag and not rec['draft'] and rec['prerelease']==pre and rec['assets']
+          for rid,tag in targets.items():
+              assert existing[rid]['tag_name']==tag and not existing[rid]['immutable']
+          def assets(row):
+              return sorted((a['id'],a['name'],a['size'],a['digest']) for a in row['assets'])
+          for rid,tag in targets.items():
+              if not existing[rid]['draft']:
+                  r=json.loads(check_output(['gh','api','--method','PATCH',f'repos/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/{rid}','-F','draft=true']))
+                  assert r['draft'] and r['tag_name']==tag and assets(r)==assets(existing[rid])
+                  print(tag, 'draft, assets intact')
+          PY
