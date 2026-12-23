@@ -1,0 +1,58 @@
+name: Web 2.0.7 Hanja WSD
+on:
+  push:
+    branches: [preview/web-v2.0.7-wsd]
+permissions:
+  contents: read
+concurrency:
+  group: web-wsd-preview
+  cancel-in-progress: true
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        id: model
+        with:
+          path: wsd-assets
+          key: run6-int8-v1-${{ hashFiles('tools/hanja-wsd/model.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.12'
+      - name: Export and compare against original checkpoint
+        if: steps.model.outputs.cache-hit != 'true'
+        env:
+          HF_HUB_DISABLE_XET: '1'
+          HF_HUB_DOWNLOAD_TIMEOUT: '180'
+        run: |
+          set -euo pipefail
+          pip install --quiet torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet transformers==4.53.3 onnx==1.18.0 onnxruntime==1.22.0
+          python tools/hanja-wsd/model.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify browser tokenizer
+        run: |
+          npm install --prefix .work/ort --no-audit --no-fund --ignore-scripts @huggingface/tokenizers@0.3.0 onnxruntime-web@1.22.0
+          ls .work/ort/node_modules/onnxruntime-web/dist
+          node --input-type=module <<'JS'
+          import {Tokenizer} from './.work/ort/node_modules/@huggingface/tokenizers/dist/tokenizers.mjs';
+          import fs from 'node:fs';
+          const read=name=>JSON.parse(fs.readFileSync('./wsd-assets/'+name+'.json','utf8'));
+          const tokenizer=new Tokenizer(read('tokenizer'),read('tokenizer_config'));
+          const {cases,ids}=read('validation');
+          let i=0;
+          for(const [ctx,cands] of cases)for(const c of cands){
+            const enc=s=>tokenizer.encode(s,{add_special_tokens:false}).ids;
+            const pair=[0,...enc(ctx),2,2,...enc(c),2];
+            const expected=ids[i++].filter(x=>x!==1);
+            console.log(pair,expected);
+            if(pair.join()!==expected.join())throw Error('Tokenizer differs');
+          }
+          JS
