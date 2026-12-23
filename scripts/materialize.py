@@ -33,6 +33,10 @@ def materialize(product, destination):
         if (destination / "wsd/host.js").is_file():
             with (destination / "engine-page.html").open("a") as page:
                 page.write('<script type="module" src="wsd/host.js"></script>')
+            options = destination / "options.html"
+            html = options.read_text()
+            assert html.count("</body>") == 1
+            options.write_text(html.replace("</body>", '<script type="module" src="wsd/settings.js"></script>\n</body>'))
         # The injection handshake is separate from a provider protocol version.
         # Every extension upgrade must recognize old in-tab scripts and
         # re-inject the currently packaged content script.

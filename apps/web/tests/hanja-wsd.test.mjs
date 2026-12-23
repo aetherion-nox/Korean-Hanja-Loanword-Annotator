@@ -54,3 +54,37 @@ test('pipeline scores once, validates dictionary index, reuses only matching bac
  await run('browser');await run('browser');await run('cuda');
  assert.deepEqual(calls,['browser','cuda']);
 });
+
+import {wsdRequest,wsdOutput} from '../wsd/review.js';
+test('built-in mode respects local review scope and never falls through to a desktop server',()=>{
+ for(const backend of ['browser','cpu','cuda']){
+  for(const key of ['reviewLocalConversions','reviewAllCandidates']){
+   const source={manualModelReview:true,[key]:true,reviewPosFilter:false,nameProtection:false};
+   const config=webSettings(source,backend);
+   assert.equal(config.wsd,'browser');
+   assert.equal(config[key],true);
+   assert.equal(config.reviewPosFilter,false);
+   assert.equal(config.nameProtection,false);
+   assert.equal(webSettings(source,'off'),source);
+  }
+ }
+ const msg={modes:{hanja:true,loanword:true},reviewAll:true};
+ assert.deepEqual(wsdRequest(msg),{modes:{hanja:true,loanword:false},reviewAll:true});
+ assert.equal(msg.modes.loanword,true);
+ assert.throws(()=>wsdRequest({modes:{hanja:false,loanword:true}}),/汉字词/);
+});
+test('only permitted Hanja results survive local, recovered and model output',()=>{
+ const input={type:'RESULTS',source:'local',results:[{annotations:[{type:'hanja'},{type:'loanword'}]}]};
+ const run=(config,msg={},event=input)=>wsdOutput(x=>x,config,msg)(event).results[0].annotations;
+ assert.deepEqual(run({}),[{type:'hanja'}]);
+ assert.deepEqual(run({reviewLocalConversions:true}),[]);
+ assert.deepEqual(run({reviewAllCandidates:true}),[]);
+ assert.deepEqual(run({},{reviewAll:true}),[]);
+ assert.deepEqual(run({reviewLocalConversions:true},{},{...input,source:'model'}),[{type:'hanja'}]);
+ assert.equal(input.results[0].annotations.length,2);
+});
+test('personal candidates with one full pure Hanja segment may compete, singletons cannot',()=>{
+ const personal={...opts[0],segments:[{type:'hanja',start:0,end:2,replacement:'醫師'}]};
+ assert.equal(candidates({...target,options:[keep,personal]},settings).length,0);
+ assert.equal(candidates({...target,options:[keep,personal,opts[1]]},settings).length,2);
+});

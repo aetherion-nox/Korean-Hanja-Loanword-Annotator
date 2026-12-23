@@ -9,7 +9,27 @@ try{
  const page=await ctx.newPage();
  const id=new URL(worker.url()).host;
  await page.goto('chrome-extension://'+id+'/popup.html');
- await page.locator('#hanjaWsdBackend').selectOption('browser');
+ const toggle=page.locator('#hanjaWsdEnabled');
+ await page.waitForSelector('#hanjaWsdEnabled:enabled');
+ assert.equal(await toggle.isChecked(),false);
+ const options=await ctx.newPage();
+ await options.goto('chrome-extension://'+id+'/options.html');
+ const engine=options.locator('#hanjaWsdEnabled');
+ await options.waitForSelector('#hanjaWsdEnabled:enabled');
+ assert.equal(await engine.isChecked(),false);
+ assert.ok(await options.locator('#provider').isVisible());
+ await engine.check();
+ await page.waitForSelector('#hanjaWsdEnabled:checked');
+ assert.equal(await page.locator('#loanwordMode').isVisible(),false);
+ assert.equal(await options.locator('#modelSelect').isVisible(),false);
+ assert.equal(await options.locator('#profileSelect').isVisible(),false);
+ assert.ok(await options.locator('#reviewLocalConversions').isVisible());
+ await toggle.uncheck();
+ await options.waitForSelector('#provider');
+ assert.equal(await engine.isChecked(),false);
+ await toggle.check();
+ await options.waitForSelector('#hanjaWsdEnabled:checked');
+ await options.close();
  await page.waitForFunction(async()=> (await chrome.storage.local.get('hanjaWsdBackend')).hanjaWsdBackend==='browser');
  const result=await worker.evaluate(async()=>{
   if(!await chrome.offscreen.hasDocument())await chrome.offscreen.createDocument({url:'engine-page.html',reasons:['WORKERS'],justification:'Test packaged Korean candidate model'});
@@ -44,29 +64,44 @@ try{
  const lines=['그는 의사를 분명히 밝혔다.','그녀는 아침마다 화장을 한다.','경제 발전을 위해 노력한다.',
   '정부는 발전소 건설과 경제 발전을 위해 공사를 시작했다.','부인은 그 사실을 부인했다.',
   '장례식이 끝난 뒤 시신을 화장했다.','교통사고로 다친 환자는 병원에서 의사를 만났다.',
-  '그는 사과를 먹었다.','회사는 자동차를 생산한다.','학생들이 학교에 갔다.'];
+  '그는 사과를 먹었다.','회사는 자동차를 생산한다.','학생들이 학교에 갔다.','컴퓨터로 인터넷을 사용하고 커피를 마셨다.'];
  const evidence=await page.evaluate(async lines=>{
   const {browserAnalyzeBatch}=await import('./browser-engine.js');
-  const modes={hanja:true,loanword:false,nameProtection:true,filterDictionaryPeople:true,reviewPosFilter:true};
+  const modes={hanja:true,loanword:true,nameProtection:true,filterDictionaryPeople:true,reviewPosFilter:true};
   const data=await browserAnalyzeBatch(lines,modes);
   const result=await chrome.runtime.sendMessage({type:'ANNOTATE_BATCH',operationId:'wsd-check',
     sentences:lines.map((text,i)=>({text,id:'s'+i})),modes,forceRegenerate:true});
   return {targets:data.map(x=>x.targets.map(t=>[t.surface,t.options.map(o=>o.replacement)])),
-    ok:result.ok,error:result.error,stats:result.stats,annotations:result.results?.map(r=>r.annotations.map(a=>a.replacement))};
+    ok:result.ok,error:result.error,stats:result.stats,types:result.results?.flatMap(r=>r.annotations.map(a=>a.type)),annotations:result.results?.map(r=>r.annotations.map(a=>a.replacement))};
  },lines);
  console.log('Dictionary inference:',JSON.stringify(evidence));
  assert.ok(evidence.ok,evidence.error);
  assert.ok(evidence.stats.model_accepted>0,'expected at least one ambiguous word to reach WSD');
  await page.waitForFunction(()=>document.querySelector('#hanjaWsdHelp').textContent.includes('WASM INT8'),null,{timeout:5000});
- await page.locator('#hanjaWsdBackend').selectOption('cpu');
- await page.waitForFunction(async()=> (await chrome.storage.local.get('hanjaWsdBackend')).hanjaWsdBackend==='cpu');
+ assert.ok(evidence.types.every(t=>t==='hanja'));
+ assert.equal(evidence.stats.local_determined,0);
+ const direct=await page.evaluate(async lines=>{
+  await chrome.storage.local.set({reviewLocalConversions:false,reviewAllCandidates:false});
+  const run=()=>chrome.runtime.sendMessage({type:'ANNOTATE_BATCH',operationId:crypto.randomUUID(),
+   sentences:lines.map((text,i)=>({text,id:'s'+i})),modes:{hanja:true,loanword:true}});
+  const local=await run();
+  await chrome.storage.local.set({reviewAllCandidates:true});
+  const strict=await run();
+  await chrome.storage.local.set({reviewLocalConversions:true,reviewAllCandidates:false});
+  return [local,strict].map(r=>({ok:r.ok,error:r.error,count:r.stats?.local_determined,
+   types:r.results?.flatMap(row=>row.annotations.map(a=>a.type))}));
+ },lines.slice(-3));
+ console.log('Review scopes',JSON.stringify(direct));
+ for(const r of direct){assert.ok(r.ok,r.error);assert.ok(r.types.every(t=>t==='hanja'));}
+ assert.ok(direct[0].count>0);
+ assert.equal(direct[1].count,0);
  const tab=await ctx.newPage();
  await tab.route('http://127.0.0.1:16999/',r=>r.fulfill({contentType:'text/html; charset=utf-8',
    body:'<!doctype html><html lang="ko"><body><article>'+lines.map(x=>'<p>'+x+'</p>').join('')+'</article></body></html>'}));
  await tab.goto('http://127.0.0.1:16999/');
  await tab.bringToFront();
  await tab.waitForTimeout(500);
- const launched=await page.evaluate(()=>chrome.runtime.sendMessage({type:'KRA_START_PAGE_FROM_POPUP',modes:{hanja:true,loanword:false},forceRegenerate:true}));
+ const launched=await page.evaluate(()=>chrome.runtime.sendMessage({type:'KRA_START_PAGE_FROM_POPUP',modes:{hanja:true,loanword:true},forceRegenerate:true}));
  assert.ok(launched.ok,JSON.stringify(launched));
  await tab.waitForSelector('article ruby[kra-annotated=true]',{timeout:60000});
  console.log('Real article ruby:',await tab.locator('article ruby').allTextContents());

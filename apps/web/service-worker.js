@@ -10,7 +10,7 @@ import './model-catalog.js';
 import './provider-registry.js';
 import './provider-directory.js';
 import './provider-config.js';
-import {webSettings,wsdConfig} from './wsd/review.js';
+import {webSettings,wsdConfig,wsdRequest,wsdOutput} from './wsd/review.js';
 import {engineConfig,engineStatus,analyzeLocal,analyzeLocalBatch} from './local-engine.js';
 import {reviewTargets} from './choice-review.js';
 import {requestLogger} from './request-log.js';
@@ -810,8 +810,9 @@ async function runModern(message,post,signal,manualSession,waitForUnfinishedRevi
  if(config.manualModelReview&&!manualSession)throw Error('手动聊天审核需要网页输入框，请从网页标注入口启动。');
  const reviewConfiguration=async manual=>({...((manual)?{provider:'manual',model:'manual-chat',endpoint:'manual://chat',manualReview:true,request:manualSession.request}:await getApiConfig()),batchContextTier:config.batchContextTier,manualOutputTokenLimit:config.manualOutputTokenLimit,apiOutputTokenLimit:config.apiOutputTokenLimit,matchManualOutputBudget:config.matchManualOutputBudget,reviewPosFilter:config.reviewPosFilter,retryInvalidDictionaryChoices:config.retryInvalidDictionaryChoices,discardInvalidReviewResults:config.discardInvalidReviewResults,experimentalHanja:config.experimentalHanja,experimentalLoanword:config.experimentalLoanword,hanjaReadingCheck:config.hanjaReadingCheck,smartSegmentation:config.smartSegmentation});
  if(config.wsd){
-  message={...message,reviewAll:false,forceRegenerate:message.reviewAll===true||message.forceRegenerate};
-  cacheDiagnostic('Hanja-WSD Base 仅复核有多个纯汉字候选的歧义词，其他标注沿用本地词典。',{backend:config.wsd});
+  message=wsdRequest(message);
+  post=wsdOutput(post,config,message);
+  cacheDiagnostic('Hanja-WSD 仅标汉字词。需复核但缺少多个纯汉字候选时保留韩文。',{backend:config.wsd,reviewLocalConversions:config.reviewLocalConversions,reviewAll:!!(message.reviewAll||config.reviewAllCandidates)});
  }
  const modelConfig=()=>config.wsd?wsdConfig(config):reviewConfiguration(config.manualModelReview===true);
  const continuationModelConfig=mode=>reviewConfiguration(mode==='manual');

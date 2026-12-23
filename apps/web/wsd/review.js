@@ -3,9 +3,26 @@ import {filterReviewTarget} from '../review-pos.js';
 export function webSettings(base,backend){
  if(!['browser','cpu','cuda'].includes(backend))return base;
  // A temporary overlay. Switching off WSD restores all original API/manual settings.
- return {...base,wsd:backend,enableModelReview:true,manualModelReview:false,
+ return {...base,wsd:'browser',enableModelReview:true,manualModelReview:false,
   experimentalHanja:false,experimentalLoanword:false,smartSegmentation:false,
-  reviewLocalConversions:false,reviewAllCandidates:false,maskDictionarySenses:false};
+  maskDictionarySenses:false};
+}
+// Apply before local analysis, personal dictionary lookup and cache key generation.
+// Keep selection review intact: the pipeline narrows reviewAll to selected spans.
+export function wsdRequest(message){
+ if(message.modes?.hanja===false)throw Error('内置汉字词消歧需要先勾选「汉字词」。');
+ return {...message,modes:{...message.modes,hanja:true,loanword:false}};
+}
+export function wsdOutput(post,settings,message){
+ // Final guard for direct annotations added after the engine (e.g. inline
+ // spellings), restored entries and custom dictionary fragments.
+ const strict=message.reviewAll||settings.reviewAllCandidates||settings.reviewLocalConversions;
+ return event=>{
+  if(event.type!=='RESULTS')return post(event);
+  const results=event.results.map(row=>({...row,annotations:
+   strict&&event.source==='local'?[]:row.annotations.filter(a=>a.type==='hanja')}));
+  return post({...event,results});
+ };
 }
 export function candidates(target,config){
  if(!/^[가-힣]{2,8}$/u.test(target.surface)||target.scan_only||target.proper_noun||
@@ -17,7 +34,11 @@ export function candidates(target,config){
  for(const option of options){
   if(option.type==='keep')continue;
   // Run6 cannot decide between a native sense, a loanword and Hanja.
-  if(option.type!=='hanja'||option.segments?.length||!/^\p{Script=Han}+$/u.test(option.replacement)||
+  // A personal dictionary also represents a single pure origin as one segment.
+  const parts=option.segments;
+  if(parts?.length&&(parts.length!==1||parts[0].type!=='hanja'||parts[0].start!==0||
+     parts[0].end!==target.surface.length||parts[0].replacement!==option.replacement))return [];
+  if(option.type!=='hanja'||!/^\p{Script=Han}+$/u.test(option.replacement)||
      [...option.replacement].length!==target.surface.length)return [];
   if(!unique.has(option.replacement))unique.set(option.replacement,option);
  }
@@ -38,16 +59,6 @@ export function pick(options,scores){
  return probability>=0.80?options[scores.indexOf(top)].choice_id:null;
 }
 async function score(backend,rows,signal){
- if(backend==='cuda'){
-  const response=await fetch('http://127.0.0.1:18791/v1/hanja',{
-   method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.any([signal??new AbortController().signal,AbortSignal.timeout(120000)]),
-   headers:{'Content-Type':'application/json','X-KRA-Model':'run6'},body:JSON.stringify({rows})
-  }).catch(e=>{signal?.throwIfAborted();throw Error('请先启动电脑端 Hanja-WSD 服务，或切换为浏览器内置模式。');});
-  if(!response.ok)throw Error('Hanja-WSD 服务异常 HTTP '+response.status);
-  const result=await response.json();
-  if(result.model!=='run6')throw Error('Hanja-WSD 服务版本不匹配');
-  return result;
- }
  // The dictionary status check has already created the offscreen document.
  const id=crypto.randomUUID();
  const cancel=()=>chrome.runtime.sendMessage({type:'KRA_WSD_CANCEL',id}).catch(()=>{});
@@ -65,7 +76,7 @@ export function wsdConfig(settings,run=score){
  const backend=settings.wsd;
  return {provider:'hanja-wsd',model:'run6',manualReview:false,reviewPosFilter:settings.reviewPosFilter,
   candidateScorer:{
-   cacheId:'run6-v2-80-'+backend,
+   cacheId:'run6-v3-80-'+backend,
    eligible:(target)=>candidates(target,settings).length>1,
    async choose(targets,signal,diagnostic){
     signal?.throwIfAborted();
