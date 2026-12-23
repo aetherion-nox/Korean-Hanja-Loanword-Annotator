@@ -1,11 +1,11 @@
-name: Web 2.0.9 Hanja WSD
+name: Web 2.0.10 Hanja WSD
 on:
   push:
-    branches: [preview/web-v2.0.9-webgpu]
+    branches: [preview/web-v2.0.10-hanja-toggle]
 permissions:
   contents: read
 concurrency:
-  group: web-wsd-gpu-preview
+  group: web-wsd-toggle-preview
   cancel-in-progress: true
 jobs:
   export:
@@ -56,78 +56,3 @@ jobs:
             if(pair.join()!==expected.join())throw Error('Tokenizer differs');
           }
           JS
-      - name: Assemble browser package
-        id: package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          bash tools/hanja-wsd/prepare.sh
-          python3 scripts/release_inputs.py web "$RUNNER_TEMP/web.zip"
-          python3 scripts/release_inputs.py hanja dist-dictionary.zip
-          unzip -p dist-dictionary.zip "*hanja_dict.db" > .work/hanja_dict.db
-          python3 scripts/build.py web --stage .work/web --runtime "$RUNNER_TEMP/web.zip"
-      - name: Web regressions
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s tests -p 'test_*.py'
-          cd .work/web
-          npm ci --no-audit --no-fund --ignore-scripts
-          find tests -name 'test_*.py' | sort | while IFS= read -r test; do
-            PYTHONPATH=python/browser-support python "$test"
-          done
-          node --test --test-timeout=120000 tests/*.test.mjs
-      - name: Chromium inference and upgrade smoke
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          npm ci --prefix tests/browser --ignore-scripts --no-fund --no-audit
-          npm exec --prefix tests/browser -- playwright install --with-deps chromium
-          node tests/browser/hanja-wsd.mjs
-          node tests/browser/webgpu-wsd.mjs
-          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.9.zip
-      - name: Retain the exact browser-tested packages
-        run: |
-          set -euo pipefail
-          mv dist-dictionary.zip dist/hanja_dict.zip
-          zip -q dist/Hanja-WSD-Desktop-v2.0.9.zip tools/hanja-wsd/{README.md,NOTICE.md,model.py,server.py,start.cmd} LICENSE
-          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
-      - uses: actions/cache/save@v4
-        with:
-          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist
-  draft:
-    if: startsWith(github.event.head_commit.message, 'Stage Web 2.0.9')
-    needs: export
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/cache/restore@v4
-        with:
-          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist
-          fail-on-cache-miss: true
-      - name: Stage and re-download the verified Web preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$(jq -r .web versions.json)" = 2.0.9
-          tag=web-v2.0.9
-          (cd dist && sha256sum -c SHA256SUMS.txt)
-          test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --draft --prerelease --latest=false \
-            --title 'Web v2.0.9 · 浏览器内置 WebGPU 汉字词消歧' --notes-file docs/release-notes-2.0.9.md
-          mkdir -p "$RUNNER_TEMP/verify"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.0.9" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
-          jq -e --arg sha "$GITHUB_SHA" '.target_commitish==$sha and (.assets|length)==4' "$RUNNER_TEMP/draft.json"
-          for asset in dist/*; do
-            name="$(basename "$asset")"
-            id="$(jq -er --arg name "$name" '.assets[] | select(.name==$name) | .id' "$RUNNER_TEMP/draft.json")"
-            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/verify/$name"
-          done
-          (cd "$RUNNER_TEMP/verify" && sha256sum -c SHA256SUMS.txt)
