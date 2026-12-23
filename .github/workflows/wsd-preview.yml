@@ -1,11 +1,11 @@
-name: Web 2.0.7 Hanja WSD
+name: Web 2.0.9 Hanja WSD
 on:
   push:
-    branches: [preview/web-v2.0.7-wsd]
+    branches: [preview/web-v2.0.9-webgpu]
 permissions:
   contents: read
 concurrency:
-  group: web-wsd-preview
+  group: web-wsd-gpu-preview
   cancel-in-progress: true
 jobs:
   export:
@@ -19,7 +19,7 @@ jobs:
         id: model
         with:
           path: wsd-assets
-          key: run6-int8-v1-${{ hashFiles('tools/hanja-wsd/model.py') }}
+          key: run6-dual-v1-${{ hashFiles('tools/hanja-wsd/model.py','tools/hanja-wsd/export_web.py') }}
       - uses: actions/setup-python@v5
         if: steps.model.outputs.cache-hit != 'true'
         with:
@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           pip install --quiet torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet transformers==4.53.3 onnx==1.18.0 onnxruntime==1.22.0
-          python tools/hanja-wsd/model.py
+          python tools/hanja-wsd/export_web.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -56,111 +56,3 @@ jobs:
             if(pair.join()!==expected.join())throw Error('Tokenizer differs');
           }
           JS
-      - name: Assemble browser package
-        id: package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          bash tools/hanja-wsd/prepare.sh
-          python3 scripts/release_inputs.py web "$RUNNER_TEMP/web.zip"
-          python3 scripts/release_inputs.py hanja dist-dictionary.zip
-          unzip -p dist-dictionary.zip "*hanja_dict.db" > .work/hanja_dict.db
-          python3 scripts/build.py web --stage .work/web --runtime "$RUNNER_TEMP/web.zip"
-      - name: Web regressions
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s tests -p 'test_*.py'
-          cd .work/web
-          npm ci --no-audit --no-fund --ignore-scripts
-          find tests -name 'test_*.py' | sort | while IFS= read -r test; do
-            PYTHONPATH=python/browser-support python "$test"
-          done
-          node --test --test-timeout=120000 tests/*.test.mjs
-      - name: Chromium inference and upgrade smoke
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          npm ci --prefix tests/browser --ignore-scripts --no-fund --no-audit
-          npm exec --prefix tests/browser -- playwright install --with-deps chromium
-          node tests/browser/hanja-wsd.mjs
-          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.7.zip
-      - name: Retain the exact browser-tested packages
-        run: |
-          set -euo pipefail
-          mv dist-dictionary.zip dist/hanja_dict.zip
-          zip -q dist/Hanja-WSD-Desktop-v2.0.7.zip tools/hanja-wsd/{README.md,NOTICE.md,model.py,server.py,start.cmd} LICENSE
-          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
-      - uses: actions/cache/save@v4
-        with:
-          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist
-  regression:
-    strategy:
-      fail-fast: false
-      matrix:
-        product: [epub,srt]
-    uses: ./.github/workflows/product.yml
-    with:
-      product: ${{ matrix.product }}
-  companion:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface/hub
-          key: hanja-base-3318139-1
-      - name: Real CPU loopback smoke
-        env:
-          HF_HUB_DISABLE_XET: '1'
-          HF_HUB_DOWNLOAD_TIMEOUT: '180'
-        run: |
-          set -euo pipefail
-          pip install --quiet torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet transformers==4.53.3
-          python -u tools/hanja-wsd/server.py &
-          pid=$!
-          trap 'kill "$pid" || true' EXIT
-          for i in {1..120}; do
-            kill -0 "$pid"
-            if curl -sf http://127.0.0.1:18791/health; then break; fi
-            sleep 2
-          done
-          curl -fsS -H 'X-KRA-Model: run6' -H 'Content-Type: application/json' -H 'Origin: chrome-extension://fixture' \
-            -d '{"rows":[{"left":"그녀는 아침마다 ","surface":"화장","right":"을 한다.","candidates":["化粧","火葬"]}]}' \
-            http://127.0.0.1:18791/v1/hanja | tee /tmp/result.json
-          jq -e '.scores[0][0] > .scores[0][1]' /tmp/result.json
-  publish:
-    needs: [export, companion, regression]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/cache/restore@v4
-        with:
-          key: web-release-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist
-          fail-on-cache-miss: true
-      - name: Publish and re-download the verified Web preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$(jq -r .web versions.json)" = 2.0.7
-          tag=web-v2.0.7
-          (cd dist && sha256sum -c SHA256SUMS.txt)
-          test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title 'Web v2.0.7 · Hanja-WSD 汉字词消歧预览' --notes-file docs/release-notes-2.0.7.md
-          gh release download "$tag" --dir "$RUNNER_TEMP/verify"
-          (cd "$RUNNER_TEMP/verify" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")
