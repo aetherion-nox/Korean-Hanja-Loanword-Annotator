@@ -743,14 +743,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
     if(!config.manualReview)return Promise.all(batch.items.map(item=>publishModel(item)));
    }}:{})
   };
-  let firstReview;
-  if(scorer){
-   const response=await scorer.choose(targets,signal,diagnostic);
-   signal?.throwIfAborted();
-   firstReview=validateChoices(targets,response,{...reviewConfig,discardInvalidReviewResults:false});
-   if(firstReview.unresolved.length)throw Error('Invalid candidate scorer output');
-   await reviewConfig.onAccepted(firstReview.accepted);
-  }else firstReview=await reviewTargets(reviewConfig,targets,signal);
+  const firstReview=await reviewTargets(reviewConfig,targets,signal);
   if(firstReview.suspended===true)manualStopped=true;
   // Web reviewTargets has a bounded retry window (only four attempts when
   // smart segmentation is enabled). EPUB cannot safely export an unfinished
@@ -974,7 +967,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
  for(const [batchIndex,batch] of batches.entries()){
   if(batch.budget)diagnostic({stage:'batch-budget',level:'info',message:`${batch.budget.label} 档批次：预估输入 ${batch.budget.inputTokens}、答案 ${batch.budget.outputTokens}、输出预算上限 ${batch.budget.outputLimit}${config?.manualReview?'':`、实际请求上限 ${batch.budget.requestedOutputTokens}`}、安全余量 ${batch.budget.safetyTokens} tokens。${batch.budget.limitReason==='output'?'本批受答案长度预算限制。':''}`,detail:JSON.stringify(batch.budget)});
   const {owners,targets,repairScopes,manualBindings,manualPrepared}=preparedBatches[batchIndex];
-  const firstReview=await reviewTargets({...config,rejectedChoiceHistory,rejectedChoiceFeedback,retryHistoryFeedback:true,
+  const reviewConfig={...config,rejectedChoiceHistory,rejectedChoiceFeedback,retryHistoryFeedback:true,
    firstPassOnly:config.manualReview!==true&&config.discardInvalidReviewResults!==true,
    repairScopes,manualBindings,manualPrepared,batchNumber:batchIndex+1,batchTotal:batches.length,batchBudget:batch.budget,operationId:message.operationId,...modelStreaming,timeoutMs:config.timeoutMs||600000,enableModelReview:true,context:batch.context,
    onPreview:progressive&&!config.manualReview?previewModelResults(owners,batch.items):undefined,
@@ -1040,7 +1033,16 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
     }
     if(!config.manualReview)return Promise.all(batch.items.map(item=>publishModel(item)));
    }}:{})
-  },targets,signal);
+  };
+  let firstReview;
+  if(scorer){
+   const response=await scorer.choose(targets,signal,diagnostic);
+   signal?.throwIfAborted();
+   firstReview=validateChoices(targets,response,{...reviewConfig,discardInvalidReviewResults:false});
+   if(firstReview.unresolved.length)throw Error('Invalid candidate scorer output');
+   await reviewConfig.onAccepted(firstReview.accepted);
+  }else firstReview=await reviewTargets(reviewConfig,targets,signal);
+
 
   if(firstReview.errors?.some(error=>error.permanent===true))
    modelPermanentFailure=true;
