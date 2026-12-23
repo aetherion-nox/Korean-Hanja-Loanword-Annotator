@@ -1,5 +1,5 @@
 // The Web offscreen document owns one reusable, cancellable inference worker.
-let worker,active,idle;
+let worker,active,idle,usingGPU,gpuFailed=false;
 const queue=[];
 function release(){
  clearTimeout(idle);
@@ -19,19 +19,40 @@ function pump(){
  clearTimeout(idle);
  active=queue.shift();
  if(!active){
-  idle=setTimeout(release,120000);
+  idle=setTimeout(()=>{release();gpuFailed=false;},120000);
   return;
+ }
+ dispatch(active.backend!=='cpu'&&!gpuFailed);
+}
+function dispatch(gpu){
+ if(worker&&usingGPU!==gpu)release();
+ usingGPU=gpu;
+ const item=active;
+ function fail(error){
+  if(active!==item)return;
+  if(!gpu)return finish({ok:false,error},true);
+  // A failed device or JSEP runtime must never poison the CPU retry.
+  gpuFailed=true;
+  clearTimeout(item.timer);
+  release();
+  dispatch(false);
  }
  try{
   if(!worker){
-   const w=worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
-   w.onmessage=({data})=>{if(worker===w&&active?.id===data.id)finish(data,!data.ok);};
-   w.onerror=e=>{if(worker===w)finish({ok:false,error:e.message||'Hanja-WSD 加载失败'},true);};
-   w.onmessageerror=()=>{if(worker===w)finish({ok:false,error:'Hanja-WSD 返回异常'},true);};
+   const url=new URL(gpu?'./worker.js?gpu':'./worker.js',import.meta.url);
+   const w=worker=new Worker(url,{type:'module'});
+   w.onmessage=({data})=>{
+    if(worker!==w||active?.id!==data.id)return;
+    if(data.ok)finish(data);
+    else active.fail(data.error);
+   };
+   w.onerror=e=>{if(worker===w)active?active.fail(e.message||'Hanja-WSD 加载失败'):release();};
+   w.onmessageerror=()=>{if(worker===w)active?active.fail('Hanja-WSD 返回异常'):release();};
   }
-  active.timer=setTimeout(()=>finish({ok:false,error:'Hanja-WSD 推理超时，请缩小选区重试'},true),180000);
-  worker.postMessage({id:active.id,rows:active.rows});
- }catch(e){finish({ok:false,error:e.message},true);}
+  item.fail=fail;
+  item.timer=setTimeout(()=>fail('Hanja-WSD 推理超时，请缩小选区重试'),gpu?45000:180000);
+  worker.postMessage({id:item.id,rows:item.rows});
+ }catch(e){fail(e.message);}
 }
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  if(sender.id!==chrome.runtime.id||sender.tab||!msg?.id)return;
@@ -43,5 +64,5 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   reply({ok:true});return;
  }
  if(msg.type!=='KRA_WSD_SCORE')return;
- queue.push({id:msg.id,rows:msg.rows,reply});pump();return true;
+ queue.push({id:msg.id,rows:msg.rows,backend:msg.backend,reply});pump();return true;
 });

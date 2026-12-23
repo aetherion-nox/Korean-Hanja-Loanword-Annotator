@@ -13,8 +13,9 @@ function sync(){
  const [title,off,local,pc,hint,extra,test]=labels();
  document.querySelector('#hanjaWsdTitle').textContent=title;
  field.options[0].textContent=off;
- field.options[1].textContent=local+' · INT8';
- field.options[2].textContent=pc+' · CUDA / CPU';
+ field.options[1].textContent=local+' · WebGPU / CPU';
+ field.options[2].textContent=local+' · CPU';
+ field.options[3].textContent=pc+' · CUDA / CPU';
  help.textContent=field.value==='off'?'':hint+(field.value==='cuda'?' '+extra:'');
  help.hidden=!help.textContent;
  check.hidden=field.value!=='cuda';check.textContent=test;
@@ -38,6 +39,6 @@ check.addEventListener('click',async()=>{
  finally{check.disabled=false;}
 });
 chrome.storage.local.get('hanjaWsdBackend').then(({hanjaWsdBackend})=>{
- field.value=['browser','cuda'].includes(hanjaWsdBackend)?hanjaWsdBackend:'off';
+ field.value=['browser','cpu','cuda'].includes(hanjaWsdBackend)?hanjaWsdBackend:'off';
  sync();field.disabled=false;
 });

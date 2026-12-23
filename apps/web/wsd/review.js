@@ -1,7 +1,7 @@
 import {filterReviewTarget} from '../review-pos.js';
 
 export function webSettings(base,backend){
- if(!['browser','cuda'].includes(backend))return base;
+ if(!['browser','cpu','cuda'].includes(backend))return base;
  // A temporary overlay. Switching off WSD restores all original API/manual settings.
  return {...base,wsd:backend,enableModelReview:true,manualModelReview:false,
   experimentalHanja:false,experimentalLoanword:false,smartSegmentation:false,
@@ -53,7 +53,7 @@ async function score(backend,rows,signal){
  const cancel=()=>chrome.runtime.sendMessage({type:'KRA_WSD_CANCEL',id}).catch(()=>{});
  signal?.addEventListener('abort',cancel,{once:true});
  try{
-  const result=await chrome.runtime.sendMessage({type:'KRA_WSD_SCORE',id,rows});
+  const result=await chrome.runtime.sendMessage({type:'KRA_WSD_SCORE',id,rows,backend});
   signal?.throwIfAborted();
   if(!result?.ok)throw Error(result?.error||'浏览器 Hanja-WSD 未响应，请重新加载扩展');
   return result;
@@ -63,7 +63,7 @@ export function wsdConfig(settings,run=score){
  const backend=settings.wsd;
  return {provider:'hanja-wsd',model:'run6',manualReview:false,reviewPosFilter:settings.reviewPosFilter,
   candidateScorer:{
-   cacheId:'run6-v1-80-'+backend,
+   cacheId:'run6-v2-80-'+backend,
    eligible:(target)=>candidates(target,settings).length>1,
    async choose(targets,signal,diagnostic){
     signal?.throwIfAborted();
