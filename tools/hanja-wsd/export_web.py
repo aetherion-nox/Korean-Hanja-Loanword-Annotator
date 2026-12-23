@@ -33,7 +33,7 @@ def pack(folder):
     nodes = []
     for t in list(src.graph.initializer):
         name = t.name
-        if name + '_quantized' not in tensors:
+        if name == 'head.weight' or name + '_quantized' not in tensors:
             continue
         assert len(t.dims) == 2, name
         names = [name + suffix for suffix in ('_quantized', '_scale', '_zero_point')]
