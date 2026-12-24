@@ -84,7 +84,9 @@ try{
  const evidence=await page.evaluate(async lines=>{
   const {browserAnalyzeBatch}=await import('./browser-engine.js');
   const modes={hanja:true,loanword:true,nameProtection:true,filterDictionaryPeople:true,reviewPosFilter:true};
-  const data=await browserAnalyzeBatch(lines,modes);
+  const data=[];
+  // The underlying browser bridge accepts at most 12 paragraphs per request.
+  for(let i=0;i<lines.length;i+=12)data.push(...await browserAnalyzeBatch(lines.slice(i,i+12),modes));
   const result=await chrome.runtime.sendMessage({type:'ANNOTATE_BATCH',operationId:'wsd-check',
     sentences:lines.map((text,i)=>({text,id:'s'+i})),modes,forceRegenerate:true});
   return {targets:data.map(x=>x.targets.map(t=>[t.surface,t.options.map(o=>o.replacement)])),
