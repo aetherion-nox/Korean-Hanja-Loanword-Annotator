@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const dir=resolve('.work/web');
-const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,
+const ctx=await chromium.launchPersistentContext('',{channel:'chromium',executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,headless:true,
  viewport:{width:400,height:820},deviceScaleFactor:2,locale:'zh-CN',
  args:['--disable-extensions-except='+dir,'--load-extension='+dir]});
 try{
@@ -29,6 +29,11 @@ try{
  await capture(engine,'Hanja-Engine-Off','#hanjaWsdPanel','section[aria-labelledby=profileHeading]');
  await popup.check('#hanjaWsdEnabled');
  await engine.waitForSelector('#hanjaWsdEnabled:checked');
+ assert.ok(await popup.isVisible('#loanwordMode'));
+ assert.ok(await engine.isVisible('#reviewLocalConversions'));
+ for(const id of ['experimentalHanja','experimentalLoanword','smartSegmentation','maskDictionarySenses']){
+  assert.equal(await engine.isVisible('#'+id),false);
+ }
  await capture(popup,'Hanja-Popup',null,'#hanjaWsdPanel');
  await capture(engine,'Hanja-Engine-On','#hanjaWsdPanel','#hanjaWsdPanel');
  await capture(popup,'Hanja-Buttons','.buttons','#optionsButton');

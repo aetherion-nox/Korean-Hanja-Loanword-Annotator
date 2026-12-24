@@ -25,14 +25,17 @@ test('deduplicated candidate IDs and UTF-16 source positions survive scoring',()
  assert.throws(()=>pick(options,[1,NaN,3]));
  assert.throws(()=>pick(options,[1]));
 });
-test('skip native, loanword, mixed, name and single-spelling cases',()=>{
- for(const type of ['nonconversion','loanword','mixed']){
-  assert.deepEqual(candidates({...target,options:[...target.options,{...opts[0],type}]},settings),[]);
- }
+test('respect native, names and single-spelling cases',()=>{
+ const native={...opts[0],type:'nonconversion',replacement:'의사'};
+ assert.deepEqual(candidates({...target,options:[native,keep]},settings),[]);
  for(const field of ['proper_noun','suspected_person_name','dictionary_name_overlap','protected_name_boundary']){
   assert.deepEqual(candidates({...target,[field]:true},settings),[]);
  }
- assert.deepEqual(candidates({...target,options:[keep,opts[1],opts[2]]},settings),[]);
+ assert.deepEqual(candidates({...target,options:[keep,opts[1],opts[2]]},settings).map(o=>o.choice_id),['c1']);
+ assert.equal(pick([opts[1]],[2]),'c1');
+ assert.equal(pick([opts[1]],[.9]),null);
+ assert.equal(pick([opts[1]],null),null);
+ assert.equal(pick(opts.slice(0,2),[-5,-10]),null);
 });
 test('pipeline scores once, validates dictionary index, reuses only matching backend cache',async()=>{
  const identity={dictionary_fingerprint:'wsd-dict',engine_version:'1'};
@@ -69,22 +72,75 @@ test('built-in mode respects local review scope and never falls through to a des
   }
  }
  const msg={modes:{hanja:true,loanword:true},reviewAll:true};
- assert.deepEqual(wsdRequest(msg),{modes:{hanja:true,loanword:false},reviewAll:true});
+ assert.deepEqual(wsdRequest(msg),{modes:{hanja:true,loanword:true},reviewAll:true});
  assert.equal(msg.modes.loanword,true);
- assert.throws(()=>wsdRequest({modes:{hanja:false,loanword:true}}),/汉字词/);
+ assert.deepEqual(wsdRequest({modes:{hanja:false,loanword:true}}),{modes:{hanja:false,loanword:true}});
+ assert.throws(()=>wsdRequest({modes:{hanja:false,loanword:false}}),/启用/);
 });
-test('only permitted Hanja results survive local, recovered and model output',()=>{
+test('only enabled origin modes survive local, recovered and model output',()=>{
  const input={type:'RESULTS',source:'local',results:[{annotations:[{type:'hanja'},{type:'loanword'}]}]};
  const run=(config,msg={},event=input)=>wsdOutput(x=>x,config,msg)(event).results[0].annotations;
- assert.deepEqual(run({}),[{type:'hanja'}]);
+ assert.deepEqual(run({}),[{type:'hanja'},{type:'loanword'}]);
+ assert.deepEqual(run({},{modes:{loanword:true}}),[{type:'loanword'}]);
  assert.deepEqual(run({reviewLocalConversions:true}),[]);
  assert.deepEqual(run({reviewAllCandidates:true}),[]);
  assert.deepEqual(run({},{reviewAll:true}),[]);
- assert.deepEqual(run({reviewLocalConversions:true},{},{...input,source:'model'}),[{type:'hanja'}]);
+ assert.deepEqual(run({reviewLocalConversions:true},{},{...input,source:'model'}),[{type:'hanja'},{type:'loanword'}]);
  assert.equal(input.results[0].annotations.length,2);
 });
-test('personal candidates with one full pure Hanja segment may compete, singletons cannot',()=>{
- const personal={...opts[0],segments:[{type:'hanja',start:0,end:2,replacement:'醫師'}]};
- assert.equal(candidates({...target,options:[keep,personal]},settings).length,0);
+test('personal candidates with a valid segment may compete, including singletons',()=>{
+ const personal={...opts[0],segments:[{type:'hanja',start:0,end:2,surface:'의사',replacement:'醫師'}]};
+ assert.equal(candidates({...target,options:[keep,personal]},settings).length,1);
  assert.equal(candidates({...target,options:[keep,personal,opts[1]]},settings).length,2);
+});
+
+test('loanwords and mixed candidates retain IDs and obey enabled types',()=>{
+ const text='인터넷망을 설치했다.';
+ const mixed={surface:'인터넷망',start:0,end:4,context:text,options:[
+  {type:'mixed',choice_id:'m',entry_id:4,replacement:'internet網',definitions:[],segments:[
+   {type:'loanword',surface:'인터넷',start:0,end:3,replacement:'internet'},
+   {type:'hanja',surface:'망',start:3,end:4,replacement:'網'}]}]};
+ assert.equal(candidates(mixed,{modes:{hanja:true,loanword:true}}).length,1);
+ assert.equal(candidates(mixed,{modes:{hanja:true,loanword:false}}).length,0);
+ const fan={surface:'팬',start:0,end:1,context:'팬이 왔다.',options:[
+  {type:'loanword',choice_id:'f',entry_id:1,replacement:'fan',definitions:[]},
+  {type:'loanword',choice_id:'p',entry_id:2,replacement:'pan',definitions:[]}]};
+ const options=candidates(fan,{modes:{loanword:true}});
+ assert.deepEqual(options.map(o=>o.choice_id),['f','p']);
+ assert.equal(pick(options,[5,0]),'f');
+ assert.equal(candidates(fan,{modes:{hanja:true}}).length,0);
+ assert.equal(candidates({...fan,proper_noun:true},{nameProtection:false}).length,2);
+ assert.equal(candidates({...fan,options:[{...fan.options[0],entry_id:'experimental:loanword'}]}).length,0);
+});
+
+test('pipeline applies a valid single loanword or mixed dictionary entry and preserves rejected native text',async()=>{
+ const identity={dictionary_fingerprint:'origin-dict',engine_version:'1'};
+ const sentences=[
+  {id:'loan',text:'팬이 왔다.'},
+  {id:'native',text:'아이가 새 신을 신고 뛰었다.'},
+  {id:'mixed',text:'인터넷망을 설치했다.'}];
+ const targets=[
+  {surface:'팬',option:{type:'loanword',replacement:'fan'}},
+  {surface:'신',option:{type:'hanja',replacement:'神'}},
+  {surface:'인터넷망',option:{type:'mixed',replacement:'internet網',segments:[
+    {type:'loanword',surface:'인터넷',start:0,end:3,replacement:'internet'},
+    {type:'hanja',surface:'망',start:3,end:4,replacement:'網'}]}}];
+ const events=[];
+ const config=wsdConfig({...settings,wsd:'browser',modes:{hanja:true,loanword:true}},async(_,rows)=>({
+  device:'mock',scores:rows.map(row=>[row.surface==='신'?-2:5])}));
+ await runSentencePipeline({operationId:'origin',sentences,modes:{hanja:true,loanword:true}},e=>events.push(e),{
+  cache:new Map(),enabled:true,modelConfig:async()=>config,status:async()=>identity,
+  analyze:async text=>{
+   const index=sentences.findIndex(s=>s.text===text);
+   const {surface,option}=targets[index],start=text.indexOf(surface);
+   return {...identity,stats:{local_determined:0,pending:1},annotations:[],targets:[
+    {target_id:'t'+index,context:text,surface,start,end:start+surface.length,options:[
+     {type:'keep',choice_id:null,replacement:surface,entry_id:null,definitions:[]},
+     {...option,choice_id:'a'+index,entry_id:index+1,definitions:[]}]}]};
+  }});
+ const final=events.filter(e=>e.type==='RESULTS'&&e.source==='model').flatMap(e=>e.results);
+ assert.ok(final.some(r=>r.annotations.some(a=>a.replacement==='fan')));
+ assert.ok(final.some(r=>r.annotations.some(a=>a.replacement==='internet')&&r.annotations.some(a=>a.replacement==='網')));
+ assert.ok(!final.some(r=>r.annotations.some(a=>a.replacement==='神')));
+ assert.equal(events.at(-1).reviewIncomplete,false);
 });

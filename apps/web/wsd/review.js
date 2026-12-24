@@ -1,48 +1,75 @@
 import {filterReviewTarget} from '../review-pos.js';
+import {projectAnnotation} from '../local-engine.js';
+
+// Policy version is part of both analysis and model-cache identities.
+const POLICY='run6-origin-v4';
+const MIN_SCORE=1;
+const MIN_PROBABILITY=.80;
+const ORIGIN_TYPES=new Set(['hanja','loanword','mixed']);
 
 export function webSettings(base,backend){
  if(!['browser','cpu','cuda'].includes(backend))return base;
  // A temporary overlay. Switching off WSD restores all original API/manual settings.
- return {...base,wsd:'browser',enableModelReview:true,manualModelReview:false,
+ return {...base,wsd:'browser',wsdPolicy:POLICY,enableModelReview:true,manualModelReview:false,
   experimentalHanja:false,experimentalLoanword:false,smartSegmentation:false,
   maskDictionarySenses:false};
 }
 // Apply before local analysis, personal dictionary lookup and cache key generation.
 // Keep selection review intact: the pipeline narrows reviewAll to selected spans.
 export function wsdRequest(message){
- if(message.modes?.hanja===false)throw Error('内置汉字词消歧需要先勾选「汉字词」。');
- return {...message,modes:{...message.modes,hanja:true,loanword:false}};
+ if(!message.modes?.hanja&&!message.modes?.loanword)throw Error('请至少启用一种标注。');
+ return message;
 }
 export function wsdOutput(post,settings,message){
- // Final guard for direct annotations added after the engine (e.g. inline
- // spellings), restored entries and custom dictionary fragments.
+ // Respect the actual mode selection. Mixed candidates are projected into
+ // separate Hanja/loanword fragments by the existing dictionary validator.
  const strict=message.reviewAll||settings.reviewAllCandidates||settings.reviewLocalConversions;
+ const modes=message.modes||{hanja:true,loanword:true};
  return event=>{
   if(event.type!=='RESULTS')return post(event);
-  const results=event.results.map(row=>({...row,annotations:
-   strict&&event.source==='local'?[]:row.annotations.filter(a=>a.type==='hanja')}));
+  const results=event.results.map(row=>({...row,annotations:row.annotations.filter(a=>
+   modes[a.type]===true&&(!strict||event.source!=='local'||
+      a.evidence_source==='inline_hanja_parentheses'))}));
   return post({...event,results});
  };
 }
-export function candidates(target,config){
- if(!/^[가-힣]{2,8}$/u.test(target.surface)||target.scan_only||target.proper_noun||
-    target.suspected_person_name||target.protected_name_boundary||target.dictionary_person_name||
-    target.dictionary_name_overlap||target.dictionary_name_homograph||
-    target.context?.slice(target.start,target.end)!==target.surface)return [];
+export function candidates(target,config={}){
+ // The tokenizer has a fixed window; the worker also checks the exact
+ // tokenized length of each complete marked target without truncating it.
+ if(typeof target.surface!=='string'||!/[가-힣]/u.test(target.surface)||
+    Array.from(target.surface).length>80||target.scan_only||
+    !Number.isInteger(target.start)||!Number.isInteger(target.end)||
+    typeof target.context!=='string'||target.context.slice(target.start,target.end)!==target.surface)return [];
+ // Respect both existing protection switches, never invent names or bypass
+ // the upstream dictionary/word-boundary validation.
+ if(config.nameProtection!==false&&(target.proper_noun||target.suspected_person_name||
+    target.protected_name_boundary||target.dictionary_person_name||
+    target.dictionary_name_overlap||target.dictionary_name_homograph))return [];
+ if(config.filterDictionaryPeople!==false&&target.dictionary_person_name)return [];
  const options=filterReviewTarget(target,config).options;
  const unique=new Map();
  for(const option of options){
-  if(option.type==='keep')continue;
-  // Run6 cannot decide between a native sense, a loanword and Hanja.
-  // A personal dictionary also represents a single pure origin as one segment.
-  const parts=option.segments;
-  if(parts?.length&&(parts.length!==1||parts[0].type!=='hanja'||parts[0].start!==0||
-     parts[0].end!==target.surface.length||parts[0].replacement!==option.replacement))return [];
-  if(option.type!=='hanja'||!/^\p{Script=Han}+$/u.test(option.replacement)||
-     [...option.replacement].length!==target.surface.length)return [];
-  if(!unique.has(option.replacement))unique.set(option.replacement,option);
+  // Native/nonconversion senses are represented by rejecting the origin,
+  // not by pretending that the run6 model was trained on a literal KEEP tag.
+  if(!ORIGIN_TYPES.has(option.type)||typeof option.choice_id!=='string'||
+     option.entry_id==null||String(option.entry_id).startsWith('experimental:')||
+     typeof option.replacement!=='string'||!option.replacement||
+     Array.from(option.replacement).length>220)continue;
+  let fragments;
+  try{
+   fragments=projectAnnotation(target.context,{...target,...option,
+    start:target.start,end:target.end,surface:target.surface});
+  }catch{continue;}
+  if(!fragments.length||fragments.some(a=>config.modes&&config.modes[a.type]!==true))continue;
+  const signature=JSON.stringify(fragments.map(a=>[a.start,a.end,a.type,a.replacement]));
+  const previous=unique.get(option.replacement);
+  // One spelling cannot be scored twice; if two projections differ, retain
+  // neither rather than select a segmentation that the model cannot distinguish.
+  if(previous&&previous.signature!==signature)unique.set(option.replacement,{signature:null,option:null});
+  else if(!previous)unique.set(option.replacement,{signature,option});
  }
- return unique.size>=2&&unique.size<=64?[...unique.values()]:[];
+ const result=[...unique.values()].map(v=>v.option).filter(Boolean);
+ return result.length<=64?result:[];
 }
 export function inputFor(target,options){
  const {context,start,end,surface}=target;
@@ -52,11 +79,16 @@ export function inputFor(target,options){
  return {left,surface,right,candidates:options.map(o=>o.replacement)};
 }
 export function pick(options,scores){
- if(!Array.isArray(scores)||scores.length!==options.length||!scores.every(Number.isFinite))
+ if(scores===null)return null; // Complete target exceeded the tokenizer window.
+ if(!options.length||!Array.isArray(scores)||scores.length!==options.length||!scores.every(Number.isFinite))
   throw Error('Hanja-WSD 模型返回了无效分数');
  const top=Math.max(...scores);
+ // Softmax alone always accepts a singleton. An absolute logit gate is
+ // essential when the correct dictionary sense is missing. This is a
+ // conservative heuristic, not a trained KEEP probability.
+ if(top<MIN_SCORE)return null;
  const probability=1/scores.reduce((sum,v)=>sum+Math.exp(v-top),0);
- return probability>=0.80?options[scores.indexOf(top)].choice_id:null;
+ return probability>=MIN_PROBABILITY?options[scores.indexOf(top)].choice_id:null;
 }
 async function score(backend,rows,signal){
  // The dictionary status check has already created the offscreen document.
@@ -76,12 +108,12 @@ export function wsdConfig(settings,run=score){
  const backend=settings.wsd;
  return {provider:'hanja-wsd',model:'run6',manualReview:false,reviewPosFilter:settings.reviewPosFilter,
   candidateScorer:{
-   cacheId:'run6-v3-80-'+backend,
-   eligible:(target)=>candidates(target,settings).length>1,
+   cacheId:POLICY+'-'+backend,
+   eligible:(target)=>candidates(target,settings).length>0,
    async choose(targets,signal,diagnostic){
     signal?.throwIfAborted();
     const choices=targets.map(t=>candidates(t,settings));
-    if(choices.some(c=>c.length<2))throw Error('Hanja-WSD 候选已变化');
+    if(choices.some(c=>!c.length))throw Error('Hanja-WSD 候选已变化');
     const rows=targets.map((t,i)=>inputFor(t,choices[i]));
     const started=Date.now();
     const {scores,device}=await run(backend,rows,signal);

@@ -48,7 +48,7 @@ function pairs({left,surface,right,candidates}){
  for(;;){
   const ids=encode(l.join('')+'【'+surface+'】'+r.join(''));
   if(ids.length<=budget)return suffixes.map(c=>[0,...ids,2,2,...c,2]);
-  if(!l.length&&!r.length)throw Error('Hanja-WSD 目标超出窗口');
+  if(!l.length&&!r.length)return null;
   const k=Math.max(1,Math.ceil((ids.length-budget)/2));
   if(l.length>r.length)l=l.slice(k);
   else r=r.slice(0,-k);
@@ -82,13 +82,13 @@ async function predict(rows){
  await init();
  const groups=rows.map(row=>{
   const list=pairs(row);
-  return {list,len:Math.max(...list.map(ids=>ids.length)),output:new Array(list.length)};
+  return list?{list,len:Math.max(...list.map(ids=>ids.length)),output:new Array(list.length)}:{list:null,output:null};
  });
  // Keep each target together where possible. Sorting reduces attention padding
  // without changing the mapping between scores, candidates and text offsets.
  let batch=[],len=0;
  const capacity=len=>Math.min(gpu?32:12,Math.floor((gpu?1536:1024)/len));
- for(const group of [...groups].sort((a,b)=>b.len-a.len)){
+ for(const group of groups.filter(g=>g.list).sort((a,b)=>b.len-a.len)){
   const limit=capacity(len||group.len);
   if(batch.length&&(batch.length+group.list.length>limit||len>group.len*1.5)){
    await run(batch,len);

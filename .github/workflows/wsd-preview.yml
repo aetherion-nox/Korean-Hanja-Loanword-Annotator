@@ -1,11 +1,11 @@
-name: Web 2.0.10 Hanja WSD
+name: Web 2.0.11 Hanja WSD
 on:
   push:
-    branches: [preview/web-v2.0.10-hanja-toggle]
+    branches: [preview/web-v2.0.11-origin-review]
 permissions:
   contents: read
 concurrency:
-  group: web-wsd-toggle-preview
+  group: web-wsd-origin-preview
   cancel-in-progress: true
 jobs:
   export:
@@ -76,7 +76,7 @@ jobs:
           find tests -name 'test_*.py' | sort | while IFS= read -r test; do
             PYTHONPATH=python/browser-support python "$test"
           done
-          node --test --test-timeout=120000 tests/*.test.mjs
+          node --test --test-concurrency=2 --test-timeout=120000 tests/*.test.mjs
       - name: Chromium inference and upgrade smoke
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         run: |
@@ -87,11 +87,11 @@ jobs:
           node tests/browser/hanja-settings.mjs
           node tests/browser/hanja-wsd.mjs
           node tests/browser/webgpu-wsd.mjs
-          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.10.zip
+          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.11.zip
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
-          name: Web-2.0.10-settings
+          name: Web-2.0.11-settings
           path: .work/screens/*.png
           retention-days: 5
       - name: Retain the exact browser-tested packages
@@ -104,7 +104,7 @@ jobs:
           key: web-release-${{ github.sha }}-${{ github.run_attempt }}
           path: dist
   draft:
-    if: startsWith(github.event.head_commit.message, 'Stage Web 2.0.10')
+    if: startsWith(github.event.head_commit.message, 'Stage Web 2.0.11')
     needs: export
     runs-on: ubuntu-24.04
     permissions:
@@ -123,14 +123,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(jq -r .web versions.json)" = 2.0.10
-          tag=web-v2.0.10
+          test "$(jq -r .web versions.json)" = 2.0.11
+          tag=web-v2.0.11
+          test "$(date -u +%s)" -ge 1798103101
           (cd dist && sha256sum -c SHA256SUMS.txt)
           test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --draft --prerelease --latest=false \
-            --title 'Web v2.0.10 · 内置汉字词消歧与复核设置' --notes-file docs/release-notes-2.0.10.md
+            --title 'Web v2.0.11 · 内置词源消歧与单候选审核' --notes-file docs/release-notes-2.0.11.md
           mkdir -p "$RUNNER_TEMP/verify"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.0.10" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.0.11" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
           jq -e --arg sha "$GITHUB_SHA" '.target_commitish==$sha and (.assets|length)==3' "$RUNNER_TEMP/draft.json"
           for asset in dist/*; do
             name="$(basename "$asset")"
@@ -138,3 +139,16 @@ jobs:
             gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/verify/$name"
           done
           (cd "$RUNNER_TEMP/verify" && sha256sum -c SHA256SUMS.txt)
+          # Publishing is gated by verified tests/artifact digests and the authorized time.
+          test "$(date -u +%s)" -ge 1798103101
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+          gh release view "$tag" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft==false and .isPrerelease==true and .tagName=="web-v2.0.11")'
+          # Keep the two stable Web releases and this preview visible. Only
+          # hide older Web prereleases; leave unrelated product/model releases alone.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.prerelease and (.draft|not) and (.tag_name|startswith("web-v")) and .tag_name!="web-v2.0.11") | .id' |
+          while IFS= read -r id; do
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=true --jq '{tag_name,draft,prerelease}'
+          done
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select((.draft|not) and (.tag_name|startswith("web-v"))) | [.tag_name,.prerelease] | @tsv'

@@ -812,10 +812,11 @@ async function runModern(message,post,signal,manualSession,waitForUnfinishedRevi
  if(config.wsd){
   message=wsdRequest(message);
   post=wsdOutput(post,config,message);
-  cacheDiagnostic('Hanja-WSD 仅标汉字词。需复核但缺少多个纯汉字候选时保留韩文。',{backend:config.wsd,reviewLocalConversions:config.reviewLocalConversions,reviewAll:!!(message.reviewAll||config.reviewAllCandidates)});
+  cacheDiagnostic('Hanja-WSD 审核词典汉字词、外来语及混合词候选；单个或多个候选均可复核，判断不确定时保留原文。',{backend:config.wsd,reviewLocalConversions:config.reviewLocalConversions,reviewAll:!!(message.reviewAll||config.reviewAllCandidates)});
  }
- const modelConfig=()=>config.wsd?wsdConfig(config):reviewConfiguration(config.manualModelReview===true);
- const continuationModelConfig=mode=>reviewConfiguration(mode==='manual');
+ const modelConfig=()=>config.wsd?wsdConfig({...config,modes:message.modes}):reviewConfiguration(config.manualModelReview===true);
+ // In built-in mode a failed local worker must never expose or invoke a cloud/manual fallback.
+ const continuationModelConfig=config.wsd?null:mode=>reviewConfiguration(mode==='manual');
   const personalDictionary=await getPersonalDictionary();
   const allowNoDictionary=personalDictionary.entries.length>0||config.enableModelReview&&(
    config.experimentalHanja===true&&message.modes?.hanja===true||

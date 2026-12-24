@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const dir=resolve('.work/web');
-const ctx=await chromium.launchPersistentContext('',{channel:'chromium',headless:true,
+const ctx=await chromium.launchPersistentContext('',{channel:'chromium',executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined,headless:true,
  args:['--disable-webgpu','--disable-extensions-except='+dir,'--load-extension='+dir]});
 try{
  const worker=ctx.serviceWorkers()[0]??await ctx.waitForEvent('serviceworker',{timeout:15000});
@@ -20,7 +20,7 @@ try{
  assert.ok(await options.locator('#provider').isVisible());
  await engine.check();
  await page.waitForSelector('#hanjaWsdEnabled:checked');
- assert.equal(await page.locator('#loanwordMode').isVisible(),false);
+ assert.equal(await page.locator('#loanwordMode').isVisible(),true);
  assert.equal(await options.locator('#modelSelect').isVisible(),false);
  assert.equal(await options.locator('#profileSelect').isVisible(),false);
  assert.ok(await options.locator('#reviewLocalConversions').isVisible());
@@ -40,16 +40,32 @@ try{
    const r=await chrome.runtime.sendMessage({type:'KRA_WSD_SCORE',id:crypto.randomUUID(),rows});
    return {...r,ms:Date.now()-start};
   };
-  return [await run(rows),await run(rows.slice(1))];
+  const extra=[
+    {left:'아이돌 ',surface:'팬',right:'이 콘서트에 갔다.',candidates:['fan','pan']},
+    {left:'바지의 허리 ',surface:'치수',right:'를 측정했다.',candidates:['치數','治水']},
+    {left:'유족은 시신을 ',surface:'화장',right:'했다.',candidates:['化粧']},
+    {left:'그녀는 얼굴에 ',surface:'화장',right:'을 했다.',candidates:['化粧']},
+    {left:'아이가 새 ',surface:'신',right:'을 신고 뛰었다.',candidates:['神']},
+    {left:'그 아이는 ',surface:'키',right:'가 부쩍 자랐다.',candidates:['key']},
+    {left:'',surface:'가나'.repeat(300),right:'',candidates:['漢字']},
+   ];
+   return [await run(rows),await run(rows.slice(1)),await run(extra)];
  });
  console.log('Chromium offline smoke',JSON.stringify(result));
- for(const r of result){
+ for(const r of result.slice(0,2)){
   assert.ok(r.ok,r.error);
   assert.equal(r.device,'CPU · WASM INT8');
   for(const scores of r.scores)assert.ok(scores[0]>Math.max(...scores.slice(1)));
  }
  assert.equal(result[0].scores.length,2);
  assert.equal(result[1].scores.length,1);
+ const extra=result[2];
+ assert.ok(extra.ok,extra.error);
+ const decisions=await page.evaluate(async scores=>{
+  const {pick}=await import('./wsd/review.js');
+  return scores.map(row=>pick((row||[0]).map((_,i)=>({choice_id:'c'+i})),row));
+ },extra.scores);
+ assert.deepEqual(decisions,['c0','c0',null,'c0',null,null,null]);
  // Load the verified dictionary binary into the same extension storage as a normal import.
  await page.evaluate(()=>{
   const input=document.createElement('input');input.type='file';input.id='testDB';
@@ -64,7 +80,7 @@ try{
  const lines=['그는 의사를 분명히 밝혔다.','그녀는 아침마다 화장을 한다.','경제 발전을 위해 노력한다.',
   '정부는 발전소 건설과 경제 발전을 위해 공사를 시작했다.','부인은 그 사실을 부인했다.',
   '장례식이 끝난 뒤 시신을 화장했다.','교통사고로 다친 환자는 병원에서 의사를 만났다.',
-  '그는 사과를 먹었다.','회사는 자동차를 생산한다.','학생들이 학교에 갔다.','컴퓨터로 인터넷을 사용하고 커피를 마셨다.'];
+  '그는 사과를 먹었다.','회사는 자동차를 생산한다.','학생들이 학교에 갔다.','아이돌 팬이 콘서트에 갔다.','통신 장애 때문에 인터넷망이 끊겼다.','컴퓨터로 인터넷을 사용하고 커피를 마셨다.'];
  const evidence=await page.evaluate(async lines=>{
   const {browserAnalyzeBatch}=await import('./browser-engine.js');
   const modes={hanja:true,loanword:true,nameProtection:true,filterDictionaryPeople:true,reviewPosFilter:true};
@@ -78,7 +94,8 @@ try{
  assert.ok(evidence.ok,evidence.error);
  assert.ok(evidence.stats.model_accepted>0,'expected at least one ambiguous word to reach WSD');
  await page.waitForFunction(()=>document.querySelector('#hanjaWsdHelp').textContent.includes('WASM INT8'),null,{timeout:5000});
- assert.ok(evidence.types.every(t=>t==='hanja'));
+ assert.ok(evidence.types.includes('loanword'));
+ assert.ok(evidence.types.every(t=>['hanja','loanword'].includes(t)));
  assert.equal(evidence.stats.local_determined,0);
  const direct=await page.evaluate(async lines=>{
   await chrome.storage.local.set({reviewLocalConversions:false,reviewAllCandidates:false});
@@ -92,7 +109,7 @@ try{
    types:r.results?.flatMap(row=>row.annotations.map(a=>a.type))}));
  },lines.slice(-3));
  console.log('Review scopes',JSON.stringify(direct));
- for(const r of direct){assert.ok(r.ok,r.error);assert.ok(r.types.every(t=>t==='hanja'));}
+ for(const r of direct){assert.ok(r.ok,r.error);assert.ok(r.types.every(t=>['hanja','loanword'].includes(t)));}
  assert.ok(direct[0].count>0);
  assert.equal(direct[1].count,0);
  const tab=await ctx.newPage();
