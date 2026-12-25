@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {literalOriginOption,explainLiteralOriginRejection} from '../experimental-options.js';
+import {validateExperimentalChoices} from '../choice-review.js';
+import {projectAnnotation} from '../local-engine.js';
+
+const config={experimentalLoanword:true,experimentalHanja:true,hanjaReadingCheck:true};
+const target=surface=>({target_id:'t0',context:'앞 '+surface+' 뒤',start:2,end:2+surface.length,
+ surface,proper_noun:true,experimental_loanword_audit:true,options:[]});
+
+for(const [surface,c,parts] of [
+ ['도요타자동차','Toyota自動車',[['도요타','Toyota'],['자동차','自動車']]],
+ ['요미우리신문','Yomiuri新聞',[['요미우리','Yomiuri'],['신문','新聞']]],
+ ['스포츠동아','sports東亞',[['스포츠','sports'],['동아','東亞']]],
+ ['게임동아','game東亞',[['게임','game'],['동아','東亞']]],
+ ['우리문화센터도','우리文化center도',[['문화','文化'],['센터','center']]],
+ ['게임산업과기술센터','game産業과技術center',[['게임','game'],['산업','産業'],['기술','技術'],['센터','center']]],
+ ['국제게임산업','國際game産業',[['국제','國際'],['게임','game'],['산업','産業']]],
+ ['카페문화가','cafe\u0301文化가',[['카페','cafe\u0301'],['문화','文化']]]
+])test('direct mixed projection '+surface,()=>{
+ const t=target(surface);
+ const result=validateExperimentalChoices([t],{results:[{t:'t0',c}]},config);
+ assert.equal(result.unresolved.length,0);
+ const {option}=result.accepted[0];
+ assert.equal(option.type,'mixed');
+ const spans=projectAnnotation(t.context,{...t,...option});
+ assert.deepEqual(spans.map(s=>[s.surface,s.replacement]),parts);
+ for(const s of spans){
+  assert.equal(s.origin_source,'model-unverified');
+  assert.equal(t.context.slice(s.start,s.end),s.surface);
+ }
+});
+test('mixed literals keep all permission and reading checks',()=>{
+ const t=target('게임문화');
+ for(const flag of ['experimentalHanja','experimentalLoanword'])
+  assert.equal(literalOriginOption(t,'game文化',{...config,[flag]:false}),null);
+ assert.equal(literalOriginOption({...t,protected_name_boundary:true},'game文化',config),null);
+ assert.equal(literalOriginOption(t,'game新聞',config),null);
+ assert.equal(explainLiteralOriginRejection(t,'game新聞',config),'hanja_reading_conflict');
+ assert.ok(literalOriginOption(t,'game文化',{...config,hanjaReadingCheck:false}));
+});
+test('reject ambiguous, empty, invalid and misanchored spans',()=>{
+ for(const [s,c] of [['게임문화센터','game文化center'],['문화','game文化'],
+  ['게임문화','game_文化'],['게임문화가','game文化도'],['게임문화','game文!化'],
+  ['가'.repeat(100),'X가'.repeat(15)+'Y나']])
+  assert.equal(literalOriginOption(target(s),c,config),null);
+});

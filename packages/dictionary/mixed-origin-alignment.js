@@ -1,4 +1,4 @@
-// Validate a model-written mixed Hanja/Latin + unchanged-Hangul spelling.
+// Validate a model-written mixed Hanja/Latin + optional unchanged-Hangul spelling.
 // The Hangul runs are exact, position-sensitive anchors in the original
 // source. They can occur at the beginning, middle or end; they are NOT
 // assumed to be grammatical suffixes.
@@ -21,52 +21,46 @@ const HAS_LATIN=/\p{Script=Latin}/u;
  */
 export function alignMixedLiteralOrigin(surface,spelling,config={}){
  if(typeof surface!=='string'||typeof spelling!=='string'||
-    !HANGUL.test(surface)||surface.length>300||spelling.length>160||
-    !HANGUL.test(spelling.replace(/[^\uac00-\ud7a3]/gu,'')))return null;
- const runs=spelling.match(/[가-힣]+|[^가-힣]+/gu);
+    !HANGUL.test(surface)||surface.length>300||spelling.length>160)return null;
+ // Keep every character in a run so unsupported punctuation cannot disappear.
+ const runs=spelling.match(/[가-힣]+|\p{Script=Han}+|[^가-힣\p{Script=Han}]+/gu);
  if(!runs||runs.length<2||runs.length>36)return null;
  const pieces=[];
- let hasOrigin=false,hasAnchor=false,hasHanja=false,hasLoanword=false;
+ let hasHanja=false,hasLoanword=false;
  for(const value of runs){
-  if(HANGUL.test(value)){hasAnchor=true;pieces.push({value,kind:'anchor',min:value.length});continue;}
+  if(HANGUL.test(value)){pieces.push({value,kind:'anchor',min:value.length});continue;}
   if(HAN.test(value)&&config.experimentalHanja===true){
-   hasOrigin=true;hasHanja=true;pieces.push({value,kind:'hanja',min:[...value].length});
+   hasHanja=true;pieces.push({value,kind:'hanja',min:[...value].length});
   }else if(LATIN.test(value)&&HAS_LATIN.test(value)&&config.experimentalLoanword===true){
-   hasOrigin=true;hasLoanword=true;pieces.push({value,kind:'loanword',min:1});
+   hasLoanword=true;pieces.push({value,kind:'loanword',min:1});
   }else return null;
  }
- if(!hasOrigin||!hasAnchor)return null;
- const minRemaining=new Array(pieces.length+1).fill(0);
- for(let i=pieces.length-1;i>=0;i--)minRemaining[i]=minRemaining[i+1]+pieces[i].min;
- if(minRemaining[0]>surface.length)return null;
- const found=[];const sourceLength=surface.length;
- function walk(i,pos,segments){
-  if(found.length>1)return;
-  if(i===pieces.length){
-   if(pos===sourceLength)found.push(segments);
-   return;
-  }
-  const token=pieces[i];
-  if(token.kind==='anchor'){
-   if(surface.startsWith(token.value,pos))
-    walk(i+1,pos+token.value.length,segments);
-   return;
-  }
-  const endLimit=sourceLength-minRemaining[i+1];
-  const minEnd=pos+token.min;
-  const maxEnd=token.kind==='hanja'?minEnd:endLimit;
-  for(let end=minEnd;end<=Math.min(maxEnd,endLimit);end++){
-   if(i+1<pieces.length&&pieces[i+1].kind==='anchor'&&
-      !surface.startsWith(pieces[i+1].value,end))continue;
-   walk(i+1,end,[...segments,{start:pos,end,surface:surface.slice(pos,end),
-    type:token.kind,replacement:token.value}]);
-   if(found.length>1)return;
+ if(!hasHanja&&!hasLoanword)return null;
+
+ // ways[i][pos] counts alignments of the remaining pieces to surface[pos:].
+ // Saturate at two: only a unique full mapping may be projected. For a
+ // variable-width Latin run, accumulate all nonempty ends in one reverse
+ // pass instead of backtracking over repeated anchors.
+ const n=surface.length;
+ const ways=Array.from({length:pieces.length+1},()=>new Uint8Array(n+1));
+ ways[pieces.length][n]=1;
+ for(let i=pieces.length-1;i>=0;i--){
+  const {kind,min,value}=pieces[i],row=ways[i],next=ways[i+1];
+  for(let pos=n-min;pos>=0;pos--){
+   if(kind==='loanword')row[pos]=Math.min(2,row[pos+1]+next[pos+1]);
+   else if(kind==='hanja'||surface.startsWith(value,pos))row[pos]=next[pos+min];
   }
  }
- walk(0,0,[]);
- // Repeated Hangul anchors can create different plausible splits. Never pick
- // an arbitrary one: require a unique, exact source mapping.
- if(found.length!==1||!found[0].length)return null;
+ if(ways[0][0]!==1)return null;
+ const segments=[];
+ let start=0;
+ for(const [i,{kind,min,value}] of pieces.entries()){
+  let end=start+min;
+  if(kind==='loanword')while(end<n&&!ways[i+1][end])end++;
+  if(kind!=='anchor')segments.push({start,end,surface:surface.slice(start,end),
+   type:kind,replacement:value});
+  start=end;
+ }
  return {type:hasHanja&&hasLoanword?'mixed':hasHanja?'hanja':'loanword',
-  replacement:spelling,segments:found[0]};
+  replacement:spelling,segments};
 }

@@ -20,7 +20,8 @@ export function buildExperimentalOriginInstructions(config={}){
   "Use actual JSON null for native words, uncertain origins, unverified identities or unclear word boundaries. A proper-noun tag alone is not grounds to return null.",
   hanja?"EXPERIMENTAL HANJA ON: direct Hanja must be genuine Sino-Korean characters aligned to Hangul readings, NOT a meaning-equivalent Chinese translation pronounced differently. Do not replace native Korean morphemes with semantic Hanja; preserve source boundaries and explicit native suffixes. Hanja must align with the Korean source.":"EXPERIMENTAL HANJA OFF: no raw Hanja in results[].c; use only a matching pooled p ID or actual JSON null for Hanja words.",
   loanword?"EXPERIMENTAL LOANWORD ON: borrowed words may use established Latin originals, including identifiable foreign personal names. Do not invent translations or romanizations of native Korean names.":"EXPERIMENTAL LOANWORD OFF: no raw Latin origin in results[].c; use only a matching pooled p ID or actual JSON null for borrowed words.",
-   ...(hanja||loanword?["MIXED ORIGINS: c may combine an enabled Hanja/Latin original with unchanged Hangul anywhere (not only suffixes): 터부도→taboo도, 금기도→禁忌도, 재확인도→재確認도. Preserve Hangul exactly; Hanja aligns syllable-by-syllable; Latin lengths may differ. Ambiguous boundaries: null."]:[]),
+  "MIXED ORIGINS: Keep unchanged Hangul anywhere: 터부도→taboo도, 금기도→禁忌도, 재확인도→재確認도. Hanja aligns per syllable; Latin lengths may differ. Ambiguous boundaries: null.",
+  ...(hanja&&loanword?["Latin and Hanja may be adjacent in c in either order. Use established Latin spellings for phonetic foreign names."]:[]),
   ...(hanja?["Proper nouns, including personal names, may use authentic Hanja spellings. Prefer a matching pooled p ID or verified_person_hanja; if none matches, use direct Hanja only when the exact person's identity and real Hanja spelling are reliably known. Never guess a name from its pronunciation. Return null if uncertain."]:[]),
   "Output exactly one {t,c} row per target unless superseded by a validated segmentation repair. c is a matching pooled p ID, an authentic enabled source spelling or JSON null. Results and repair objects follow separate rules."
  ].join('\n');
@@ -64,7 +65,10 @@ export function alignedHanjaStemSuffix(target,origin){
  }]};
 }
 
-// Return null instead of silently changing / accepting an unknown choice.
+function needsOriginAlignment(value){
+ return /[가-힣]/u.test(value)||(/\p{Script=Han}/u.test(value)&&/\p{Script=Latin}/u.test(value));
+}
+
 // A raw model origin is *not* a dictionary-backed etymology.
 export function literalOriginOption(target,choiceId,config={}){
  // Models occasionally quote the JSON null sentinel. Do not turn that
@@ -77,11 +81,11 @@ export function literalOriginOption(target,choiceId,config={}){
  if(target.options?.some(o=>o.type!=='keep'&&o.choice_id===choiceId))return null;
  // Mixed literals can leave any original Hangul span unchanged: beginning,
  // middle or end. The alignment must be unique and source-bound.
- const embedded=/[가-힣]/u.test(choiceId);
- const mixed=embedded?alignMixedLiteralOrigin(target.surface,choiceId,config):null;
+ const segmented=needsOriginAlignment(choiceId);
+ const mixed=segmented?alignMixedLiteralOrigin(target.surface,choiceId,config):null;
  let type;
  if(mixed)type=mixed.type;
- else if(embedded)return null;
+ else if(segmented)return null;
  else if(CJK.test(choiceId)&&config.experimentalHanja===true)type='hanja';
  else if(LOANWORD.test(choiceId)&&/\p{Script=Latin}/u.test(choiceId)&&config.experimentalLoanword===true)type='loanword';
  else return null;
@@ -113,15 +117,14 @@ export function explainLiteralOriginRejection(target,choiceId,config={}){
   return 'invalid_choice_id';
  if(choiceId.toLowerCase()==='null')return 'quoted_json_null';
  if(target.options?.some(o=>o.type!=='keep'&&o.choice_id===choiceId))return 'known_choice_key';
- if(/[가-힣]/u.test(choiceId)&&/[\p{Script=Han}\p{Script=Latin}]/u.test(choiceId)){
+ if(needsOriginAlignment(choiceId)&&/[\p{Script=Han}\p{Script=Latin}]/u.test(choiceId)){
   if(/\p{Script=Han}/u.test(choiceId)&&config.experimentalHanja!==true)return 'hanja_mode_disabled';
   if(/\p{Script=Latin}/u.test(choiceId)&&config.experimentalLoanword!==true)return 'loanword_mode_disabled';
   if(config.hanjaReadingCheck===true&&literalOriginOption(target,choiceId,{...config,hanjaReadingCheck:false}))
    return 'hanja_reading_conflict';
-  return 'embedded_hangul_alignment_or_boundary';
+  if(target.protected_name_boundary&&/\p{Script=Han}/u.test(choiceId))return 'source_boundary_or_name_blocked';
+  return /[가-힣]/u.test(choiceId)?'embedded_hangul_alignment_or_boundary':'mixed_origin_alignment_or_boundary';
  }
- if(/\p{Script=Han}/u.test(choiceId)&&/\p{Script=Latin}/u.test(choiceId))
-  return 'mixed_script_requires_segments';
  const kind=CJK.test(choiceId)?'hanja':
   (LOANWORD.test(choiceId)&&/\p{Script=Latin}/u.test(choiceId))?'loanword':null;
  if(!kind)return /\p{Script=Latin}/u.test(choiceId)?(config.experimentalLoanword===true?'loanword_script_or_boundary':'loanword_mode_disabled'):'unsupported_choice_id';

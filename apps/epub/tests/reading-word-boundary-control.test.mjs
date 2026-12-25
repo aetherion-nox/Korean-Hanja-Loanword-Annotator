@@ -75,10 +75,11 @@ test('invalid literal-origin choices report separate alignment, reading, mixed-s
  const t=target('가');
  for(const [choice_id,reason] of [
   ['韓','hanja_reading_conflict'],['韓字','hanja_alignment_or_boundary'],
-  ['携帶phone','mixed_script_requires_segments'],['http://foo','loanword_mode_disabled']
+  ['携帶phone','loanword_mode_disabled'],['http://foo','loanword_mode_disabled']
  ]){
   assert.equal(explainLiteralOriginRejection(t,choice_id,{experimentalHanja:true,hanjaReadingCheck:true}),reason,choice_id);
  }
+ assert.equal(explainLiteralOriginRejection(t,'携帶phone',{experimentalHanja:true,experimentalLoanword:true}),'mixed_origin_alignment_or_boundary');
  const res=validateExperimentalChoices([t],{results:[{t:'t0',c:'韓'}]},cfg);
  assert.equal(res.rejectionCounts.hanja_reading_conflict,1);
 });
