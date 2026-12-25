@@ -1,0 +1,21 @@
+name: Draft Web 2.0.13
+on:
+  push:
+    branches: [maintenance/draft-web-2013-497238866]
+permissions:
+  contents: write
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and hide Web 2.0.13 only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases/497238866"
+          gh api "$api" > before.json
+          jq -e '.tag_name=="web-v2.0.13" and .prerelease and (.draft|not)' before.json
+          gh api --method PATCH "$api" -F draft=true > after.json
+          jq -e --slurpfile old before.json '.draft and .tag_name=="web-v2.0.13" and ([.assets[].id]|sort)==([$old[0].assets[].id]|sort)' after.json
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/web-v2.0.12" --jq '.tag_name'
