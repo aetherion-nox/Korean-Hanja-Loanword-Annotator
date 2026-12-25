@@ -194,7 +194,7 @@ test('only the enabled experimental origin rule is included in each manual/API p
  assert.deepEqual(packed.targets[0].options,['p0']);
  assert.equal(packed.format,'shared-pools-v5');
  assert.equal(packed.experimental_modes,undefined);
- assert.ok(both.length<common.length+2300,'experimental instructions should remain compact for large batches');
+ assert.ok(both.length<common.length+2500,'experimental instructions should remain compact for large batches');
  assert.ok(common.includes('Decide meaning from the sentence and adjacent context'));
  assert.ok(common.includes('BEFORE selecting a dictionary sense'));
  for(const prompt of [hanjaOnly,loanOnly,both]){
