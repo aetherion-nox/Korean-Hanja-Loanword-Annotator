@@ -20,7 +20,12 @@ export function buildExperimentalOriginInstructions(config={}){
   "Use actual JSON null for native words, uncertain origins, unverified identities or unclear word boundaries. A proper-noun tag alone is not grounds to return null.",
   hanja?"EXPERIMENTAL HANJA ON: direct Hanja must be genuine Sino-Korean characters aligned to Hangul readings, NOT a meaning-equivalent Chinese translation pronounced differently. Do not replace native Korean morphemes with semantic Hanja; preserve source boundaries and explicit native suffixes. Hanja must align with the Korean source.":"EXPERIMENTAL HANJA OFF: no raw Hanja in results[].c; use only a matching pooled p ID or actual JSON null for Hanja words.",
   loanword?"EXPERIMENTAL LOANWORD ON: borrowed words may use established Latin originals, including identifiable foreign personal names. Do not invent translations or romanizations of native Korean names.":"EXPERIMENTAL LOANWORD OFF: no raw Latin origin in results[].c; use only a matching pooled p ID or actual JSON null for borrowed words.",
-  "MIXED ORIGINS: Cover the whole compound, even if tagged as one proper noun. Never use one part for the whole. In c allow adjacent enabled Hanja (one per syllable) and Latin (variable length) in source order. Keep native, uncertain or disabled parts in Hangul exactly. Unclear boundaries or no conversion: null.",
+  "MIXED ORIGINS: Cover the whole compound, even if tagged as one proper noun. Never use one part for the whole. In c, combine enabled origins in source order. Preserve native, unknown or disabled parts exactly in Hangul anywhere (not only suffixes). Hanja aligns syllable-by-syllable; Latin lengths may differ. Ambiguous boundaries or no conversion: null.",
+  "Examples: "+[
+   ...(loanword?["터부도→taboo도"]:[]),
+   ...(hanja?["금기도→禁忌도","재확인도→재確認도"]:[]),
+   ...(hanja&&loanword?["게임산업→game産業","문화센터→文化center"]:[])
+  ].join(", ")+".",
   ...(hanja?["Proper nouns, including personal names, may use authentic Hanja spellings. Prefer a matching pooled p ID or verified_person_hanja; if none matches, use direct Hanja only when the exact person's identity and real Hanja spelling are reliably known. Never guess a name from its pronunciation. Return null if uncertain."]:[]),
   "Output exactly one {t,c} row per target unless superseded by a validated segmentation repair. c is a matching pooled p ID, an authentic enabled source spelling or JSON null. Results and repair objects follow separate rules."
  ].join('\n');

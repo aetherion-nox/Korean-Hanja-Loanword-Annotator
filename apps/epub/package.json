@@ -10,7 +10,7 @@
     "test:epub": "node --test tests/epub-*.test.mjs",
     "prepare:epub-icons": "node scripts/prepare-epub-icons.mjs"
   },
-  "version": "2.0.3",
+  "version": "2.0.4",
   "devDependencies": {
     "fake-indexeddb": "6.2.5",
     "jsdom": "26.1.0",
