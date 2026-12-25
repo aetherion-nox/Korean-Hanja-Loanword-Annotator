@@ -1624,6 +1624,19 @@
        choiceId!==choiceId.trim()||/[<>\x00-\x1f\x7f]/u.test(choiceId)||
        /^[cnxp]\d+$/i.test(choiceId)||choiceId.toLowerCase()==='null'||
        Object.keys(row).sort().join(',')!=='c,t')return null;
+    // Same mixed-script projection as live review, including adjacent Latin/Hanja.
+    if(/[가-힣]/u.test(choiceId)||(/\p{Script=Han}/u.test(choiceId)&&/\p{Script=Latin}/u.test(choiceId))){
+      const project=task.paragraphPlan?.projectMixedRecovery||
+        (await import(chrome.runtime.getURL('mixed-origin-alignment.js'))).projectMixedRecovery;
+      const annotations=project(binding,choiceId,entry,task.modes);
+      if(!annotations?.length)return null;
+      if(task.manualBackup?.hanjaReadingCheck===true&&annotations.some(a=>a.type==='hanja')){
+        const verify=await (task.manualReadingCheck||
+          import(chrome.runtime.getURL('hanja-reading-check.js')).then(m=>m.validateModelHanjaReadings).catch(()=>null));
+        if(typeof verify!=='function'||verify(entry.text,annotations.filter(a=>a.type==='hanja')).status==='mismatch')return null;
+      }
+      return {choice_id:choiceId,annotations};
+    }
     const hanja=/^[\p{Script=Han}]+$/u.test(choiceId)&&meta.hanja===true&&task.modes.hanja===true;
     const loanword=/^[\p{Script=Latin}0-9][\p{Script=Latin}\p{M}0-9 .·'’()\/&+\-]*$/u.test(choiceId)&&
       /\p{Script=Latin}/u.test(choiceId)&&meta.loanword===true&&task.modes.loanword===true;

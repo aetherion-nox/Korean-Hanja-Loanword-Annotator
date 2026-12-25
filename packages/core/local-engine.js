@@ -1,3 +1,4 @@
+import {cleanLoanword} from './mixed-origin-alignment.js';
 import {browserEngineStatus,browserAnalyze,browserAnalyzeBatch} from './browser-engine.js';
 import {normalizeBatchContextTier,normalizeOutputTokenLimit} from './batch-budget.js';
 import {engineSwitchValues} from './engine-defaults.js';
@@ -34,7 +35,10 @@ export function projectAnnotation(text,annotation){
  const changedSrc=src.slice(prefix,src.length-suffix),changedDst=dst.slice(prefix,dst.length-suffix);
  if(!changedSrc.length)return [];
  const make=(a,b,repl)=>({...annotation,start:start+left+a,end:start+left+b,surface:changedSrc.join('').slice(a,b),replacement:repl,confidence:1});
- if(type==='loanword')return [make(0,changedSrc.join('').length,changedDst.join(''))];
+ if(type==='loanword'){
+  const origin=cleanLoanword(changedDst.join(''));
+  return origin?[make(0,changedSrc.join('').length,origin)]:[];
+ }
  if(changedSrc.length!==changedDst.length)throw alignmentError('Unalignable Hanja');
  const output=[];let offset=0,runStart=null,runReplacement='';
  for(let i=0;i<changedSrc.length;i++){

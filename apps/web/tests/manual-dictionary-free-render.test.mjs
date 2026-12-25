@@ -7,8 +7,8 @@ import {createParagraphPlan} from '../paragraph-plan.js';
 import {normalizeManualAnswer} from '../manual-answer-format.js';
 const {JSDOM}=createRequire(import.meta.url)('jsdom');
 
-function environment(){
- const dom=new JSDOM('<body><p>경제 컴퓨터 문화</p><div class="kra-manual-review">'+
+function environment(sample='경제 컴퓨터 문화'){
+ const dom=new JSDOM('<body><p>'+sample+'</p><div class="kra-manual-review">'+
   '<textarea class="kra-manual-prompt"></textarea><textarea class="kra-manual-response"></textarea>'+
   '<span class="kra-manual-summary"></span><span class="kra-manual-status"></span>'+
   '<button class="kra-manual-apply"></button><button class="kra-manual-import"></button></div></body>');
@@ -360,5 +360,18 @@ test('offline direct Hanja still respects optional reading veto',async()=>{
  await assert.rejects(context.applyManualRecovery(task,JSON.stringify(response)),/已验证 2\/3|待补交/);
  assert.equal(task.manualRecoveryAccepted.has('t0'),false);
  assert.equal(task.finished,false);
+ dom.window.close();
+});
+
+test('offline recovery renders adjacent loan and Hanja rubies without an intervening Hangul anchor',async()=>{
+ const {dom,document,context,task}=environment('도요타자동차 헬스');
+ const bindings=task.manualBackup.bindings;
+ Object.assign(bindings[0],{end:6,surface:'도요타자동차'});
+ bindings.splice(1,1);
+ task.manualBackup.targetCount=2;
+ await context.applyManualRecovery(task,JSON.stringify({batch_id:'batch1',results:[{t:'t0',c:'Toyota自動車'},{t:'t2',c:'health'}]}));
+ const ruby=[...document.querySelectorAll('p ruby')];
+ assert.deepEqual(ruby.map(r=>[r.firstChild.textContent,r.querySelector('rt').textContent]),
+  [['도요타','Toyota'],['自動車','자동차'],['헬스','health']]);
  dom.window.close();
 });

@@ -7,7 +7,7 @@
     "test:pos": "python3 tests/test_pos_coverage.py",
     "test:manual-toolbar": "node --test tests/manual-toolbar*.test.mjs"
   },
-  "version": "2.0.7",
+  "version": "2.0.8",
   "devDependencies": {
     "jsdom": "26.1.0"
   }

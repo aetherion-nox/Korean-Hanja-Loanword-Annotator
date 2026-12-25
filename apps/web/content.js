@@ -1827,25 +1827,16 @@
        choiceId!==choiceId.trim()||/[<>\x00-\x1f\x7f]/u.test(choiceId)||
        /^[cnxp]\d+$/i.test(choiceId)||choiceId.toLowerCase()==='null'||
        Object.keys(row).sort().join(',')!=='c,t')return null;
-    // Offline recovery must apply the same exact-source mixed-literal
-    // geometry checks as the worker, without trusting invented Hangul.
-    if(/[가-힣]/u.test(choiceId)&&/[\p{Script=Han}\p{Script=Latin}]/u.test(choiceId)){
-      const config={experimentalHanja:meta.hanja===true&&task.modes.hanja===true&&meta.hanjaEligible!==false,
-       experimentalLoanword:meta.loanword===true&&task.modes.loanword===true&&meta.loanwordEligible!==false};
-      const aligner=await import(chrome.runtime.getURL('mixed-origin-alignment.js'))
-       .then(m=>m.alignMixedLiteralOrigin).catch(()=>null);
-      const aligned=aligner?.(binding.surface,choiceId,config);
-      if(!aligned||entry.text.slice(binding.start,binding.end)!==binding.surface)return null;
-      const annotations=aligned.segments.map(part=>({
-       start:binding.start+part.start,end:binding.start+part.end,
-       surface:part.surface,replacement:part.replacement,type:part.type,
-       entry_id:'experimental:'+part.type,origin_source:'model-unverified',confidence:1
-      }));
-      if(annotations.some(a=>a.type==='hanja')&&task.manualBackup?.hanjaReadingCheck===true){
-       const verify=await (task.manualReadingCheck||
-        import(chrome.runtime.getURL('hanja-reading-check.js')).then(m=>m.validateModelHanjaReadings).catch(()=>null));
-       if(typeof verify!=='function'||
-          verify(entry.text,annotations.filter(a=>a.type==='hanja')).status==='mismatch')return null;
+    // Same mixed-script projection as live review, including adjacent Latin/Hanja.
+    if(/[가-힣]/u.test(choiceId)||(/\p{Script=Han}/u.test(choiceId)&&/\p{Script=Latin}/u.test(choiceId))){
+      const project=task.paragraphPlan?.projectMixedRecovery||
+        (await import(chrome.runtime.getURL('mixed-origin-alignment.js'))).projectMixedRecovery;
+      const annotations=project(binding,choiceId,entry,task.modes);
+      if(!annotations?.length)return null;
+      if(task.manualBackup?.hanjaReadingCheck===true&&annotations.some(a=>a.type==='hanja')){
+        const verify=await (task.manualReadingCheck||
+          import(chrome.runtime.getURL('hanja-reading-check.js')).then(m=>m.validateModelHanjaReadings).catch(()=>null));
+        if(typeof verify!=='function'||verify(entry.text,annotations.filter(a=>a.type==='hanja')).status==='mismatch')return null;
       }
       return {choice_id:choiceId,annotations};
     }
