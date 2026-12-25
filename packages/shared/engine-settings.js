@@ -242,7 +242,11 @@ for(const key of ['enableModelReview','reviewAllCandidates','manualModelReview',
 $('importDictionary').addEventListener('click',async()=>{const file=$('dictionaryFile').files?.[0];if(!file){status.textContent=t('missing');return;}busy(true);status.textContent=t('busy');try{const result=await importBrowserDictionary(file,p=>{
  if(p.index==='phrase'&&p.total)status.textContent=t('busy')+' · '+p.processed+' / '+p.total;
 });await refreshDictionaryStatus();
-if(result.startupPrepared===false)status.textContent+=' · 启动缓存未完整保存，下次加载时将重试。'chrome.runtime.sendMessage({type:'KRA_PRELOAD_ENGINE'}).catch(()=>{});}catch(e){status.textContent=e.message;}finally{busy(false);}});
+if(result?.startupPrepared===false){
+ const warnings={'zh-CN':'启动缓存未完整保存，下次加载时将重试。','zh-TW':'啟動快取未完整儲存，下次載入時將重試。',ja:'起動キャッシュの保存は次回再試行します。',ko:'시작 캐시 저장을 다음 실행 때 다시 시도합니다.'};
+ status.textContent+=' · '+(warnings[$('uiLocale').value]||'Startup cache incomplete. Will retry on next load.');
+}
+chrome.runtime.sendMessage({type:'KRA_PRELOAD_ENGINE'}).catch(()=>{});}catch(e){status.textContent=e.message;}finally{busy(false);}});
 $('clearDictionary').addEventListener('click',async()=>{busy(true);try{await clearBrowserDictionary();await refreshDictionaryStatus();}catch(e){status.textContent=e.message;}finally{busy(false);}});
 $('resetEngineSwitches').addEventListener('click',async()=>{
  const button=$('resetEngineSwitches');button.disabled=true;
