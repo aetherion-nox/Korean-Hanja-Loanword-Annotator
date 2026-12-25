@@ -1,11 +1,11 @@
-name: Web 2.0.12 Hanja WSD
+name: Web 2.0.13 Hanja WSD
 on:
   push:
-    branches: [preview/web-v2.0.12-cold-start]
+    branches: [preview/web-v2.0.13-paged-dictionary]
 permissions:
   contents: read
 concurrency:
-  group: web-wsd-cold-start
+  group: web-wsd-paged-dictionary
   cancel-in-progress: true
 jobs:
   export:
@@ -87,11 +87,11 @@ jobs:
           node tests/browser/hanja-settings.mjs
           node tests/browser/hanja-wsd.mjs
           node tests/browser/webgpu-wsd.mjs
-          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.12.zip
+          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.0.13.zip
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
-          name: Web-2.0.12-settings
+          name: Web-2.0.13-settings
           path: .work/screens/*.png
           retention-days: 5
       - name: Retain the exact browser-tested packages
@@ -104,7 +104,7 @@ jobs:
           key: web-release-${{ github.sha }}-${{ github.run_attempt }}
           path: dist
   draft:
-    if: startsWith(github.event.head_commit.message, 'Stage Web 2.0.12')
+    if: startsWith(github.event.head_commit.message, 'Stage Web 2.0.13')
     needs: export
     runs-on: ubuntu-24.04
     permissions:
@@ -123,15 +123,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(jq -r .web versions.json)" = 2.0.12
-          tag=web-v2.0.12
+          test "$(jq -r .web versions.json)" = 2.0.13
+          tag=web-v2.0.13
           test "$(date -u +%s)" -ge 1798103101
           (cd dist && sha256sum -c SHA256SUMS.txt)
           test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --draft --prerelease --latest=false \
-            --title 'Web v2.0.12 · 词典索引持久化与冷启动加速' --notes-file docs/release-notes-2.0.12.md
+            --title 'Web v2.0.13 · 导入时预建索引与大型词典按需读取' --notes-file docs/release-notes-2.0.13.md
           mkdir -p "$RUNNER_TEMP/verify"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.0.12" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.0.13" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
           jq -e --arg sha "$GITHUB_SHA" '.target_commitish==$sha and (.assets|length)==3' "$RUNNER_TEMP/draft.json"
           for asset in dist/*; do
             name="$(basename "$asset")"
@@ -142,4 +142,4 @@ jobs:
           # Publishing is gated by verified tests/artifact digests and the authorized time.
           test "$(date -u +%s)" -ge 1798103101
           gh release edit "$tag" --draft=false --prerelease --latest=false
-          gh release view "$tag" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft==false and .isPrerelease==true and .tagName=="web-v2.0.12")'
+          gh release view "$tag" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft==false and .isPrerelease==true and .tagName=="web-v2.0.13")'
