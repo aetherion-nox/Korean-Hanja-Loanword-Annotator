@@ -1,3 +1,4 @@
+import {cleanLoanword,projectMixedRecovery} from './mixed-origin-alignment.js';
 import {splitText} from './text-chunks.js';
 import {extractInlineHanjaPairs} from './inline-hanja-evidence.js';
 // Analyze original paragraph text once; keep existing per-node DOM rendering.
@@ -48,7 +49,8 @@ export function createParagraphPlanFromSources(sources,{readAdjacentSource,prese
   for(const a of annotations||[]){
    if(group.text.slice(a.start,a.end)!==a.surface)throw Error('段落标注与原文不一致。');
    const start=Math.max(a.start,member.start),end=Math.min(a.end,member.end);if(start>=end)continue;
-   let replacement=a.replacement;
+   let replacement=a.type==='loanword'?cleanLoanword(a.replacement):a.replacement;
+   if(!replacement)continue;
    if(start!==a.start||end!==a.end){
     // Hanja is position-aligned. Foreign origins cannot be divided by letters.
     if(a.type!=='hanja'||Array.from(a.surface).length!==Array.from(a.replacement).length)continue;
@@ -60,7 +62,7 @@ export function createParagraphPlanFromSources(sources,{readAdjacentSource,prese
   return output;
  }
  return {
-  sentences,
+  sentences,projectMixedRecovery,
   context:sources.map(source=>source.text).join('\n'),
   projectResult(item,{source='local',provisional=false}={}){
    const chunk=byId.get(item.id);if(!chunk)throw Error('未知段落结果。');const g=chunk.group;

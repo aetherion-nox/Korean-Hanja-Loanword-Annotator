@@ -1,3 +1,4 @@
+import {cleanLoanword} from './mixed-origin-alignment.js';
 import {filterReviewTargets,canTrimReviewMorphology} from './review-pos.js';
 import {projectAnnotation} from './local-engine.js';
 import {buildExperimentalOriginInstructions} from './experimental-options.js';
@@ -171,8 +172,11 @@ export function buildReviewPayload(context,targets,config={}){
   for(const option of target.options){
    if(option.type==='keep')continue;
    const {choice_id,...meaning}=option;
-   if(meaning.type==='loanword'&&typeof meaning.replacement==='string')
-     meaning.replacement=meaning.replacement.replace(/[←→]/g,'');
+   if((meaning.type==='loanword'||meaning.type==='mixed')&&typeof meaning.replacement==='string'){
+     meaning.replacement=cleanLoanword(meaning.replacement);
+     if(Array.isArray(meaning.segments))meaning.segments=meaning.segments.map(part=>
+       part.type==='loanword'?{...part,replacement:cleanLoanword(part.replacement)}:part);
+   }
    const effect=projectedEffect(target,meaning);
    const key=poolEffectKey(target,meaning,effect);
    if(!candidateIds.has(key)){

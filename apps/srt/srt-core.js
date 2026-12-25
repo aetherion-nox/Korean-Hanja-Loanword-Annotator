@@ -1,3 +1,4 @@
+import {cleanLoanword} from './mixed-origin-alignment.js';
 import {projectAnnotation} from './local-engine.js';
 import {extractInlineHanjaPairs} from './inline-hanja-evidence.js';
 import {splitText} from './text-chunks.js';
@@ -108,9 +109,7 @@ export function parseSrt(source,{filterUntimedLines=true}={}){
  return {source,cues,sentences,removedLineCount};
 }
 
-function loanwordDisplay(value) {
-    return value.replace(/[←→]/g, '');
-  }
+
 
   export function renderSrt(document,results){
  const edits=[];
@@ -126,7 +125,7 @@ function loanwordDisplay(value) {
    // author's 박의산(朴懿山) into 朴懿山(박의산)(朴懿山). Keep the
    // original evidence while letting the glossary help later occurrences.
    if(a.type==='hanja'&&existingAuthorHanja.some(p=>p.start===a.start&&p.end===a.end&&p.hanja===a.replacement))continue;
-   const display=a.type==='loanword'?loanwordDisplay(a.replacement):a.replacement;
+   const display=a.type==='loanword'?cleanLoanword(a.replacement):a.replacement;
    if(a.type==='loanword'&&!display)continue;
    const text=a.type==='loanword'?`${a.surface}(${display})`:`${display}(${a.surface})`;
    edits.push({start:sentence.start+a.start,end:sentence.start+a.end,text});

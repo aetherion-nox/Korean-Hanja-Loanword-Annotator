@@ -1,3 +1,4 @@
+import {cleanLoanword} from './mixed-origin-alignment.js';
 // EPUB transport and DOM projection only. All linguistic decisions come from
 // the v1.2.2 web annotator's existing runSentencePipeline implementation.
 import {unzipSync,zipSync,strFromU8,strToU8} from './epub-fflate.js';
@@ -182,7 +183,7 @@ function rubyNode(doc,a,appearance){
  ruby.setAttribute('data-kra-original',a.surface);
  ruby.setAttribute('style','ruby-position: over');
  const base=a.type==='hanja'?a.replacement:a.surface;
- const reading=a.type==='hanja'?a.surface:a.replacement.replace(/[←→]/gu,'');
+ const reading=a.type==='hanja'?a.surface:cleanLoanword(a.replacement);
  if(!reading)return null;
  ruby.appendChild(doc.createTextNode(base));
  const rt=doc.createElementNS(XHTML,'rt');

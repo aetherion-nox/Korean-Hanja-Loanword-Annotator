@@ -64,3 +64,22 @@ export function alignMixedLiteralOrigin(surface,spelling,config={}){
  return {type:hasHanja&&hasLoanword?'mixed':hasHanja?'hanja':'loanword',
   replacement:spelling,segments};
 }
+
+// Dictionary typography belongs to the displayed origin only. Never edit the
+// source span, definitions, or punctuation such as C++, A/B and middle dots.
+const MARKERS=/[\u2190-\u21ff\u27f0-\u27ff\u2900-\u297f\u2b00-\u2b0d\u2b30-\u2b4c\u2b60-\u2b73\u2b80-\u2b8f\u2794\u2798-\u27af\u27b1-\u27be\u25b2-\u25bb\u25bc-\u25c5\u25e2-\u25e5\u25ec-\u25ee\u2bc5-\u2bc8\u23e9-\u23ec\u23f4-\u23f7\u261c-\u261f\u{1f53a}-\u{1f53d}\u{1f800}-\u{1f8ff}][\ufe0e\ufe0f]?/gu;
+export function cleanLoanword(value){
+ return value.replace(MARKERS,'').trim();
+}
+
+export function projectMixedRecovery(binding,choiceId,entry,modes){
+ const meta=binding.literalOrigin;
+ if(entry.text.slice(binding.start,binding.end)!==binding.surface)return null;
+ const aligned=alignMixedLiteralOrigin(binding.surface,choiceId,{
+  experimentalHanja:meta.hanja===true&&modes.hanja===true&&meta.hanjaEligible!==false,
+  experimentalLoanword:meta.loanword===true&&modes.loanword===true&&meta.loanwordEligible!==false
+ });
+ if(!aligned)return null;
+ return aligned.segments.map(part=>({...part,start:binding.start+part.start,end:binding.start+part.end,
+  entry_id:'experimental:'+aligned.type,origin_source:'model-unverified',confidence:1}));
+}
