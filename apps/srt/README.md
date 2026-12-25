@@ -1,6 +1,6 @@
 # 韩语 SRT 字幕标注器
 
-当前版本为 **v2.0.0**。把韩语或双语 SRT 中的汉字词和外来语词源标进字幕，例如 `경제는 → 經濟(경제)는`、`컴퓨터 → 컴퓨터(computer)`。字幕工作台可独立安装，不需要网页版或 EPUB 版。
+当前版本为 **v2.0.1**。把韩语或双语 SRT 中的汉字词和外来语词源标进字幕，例如 `경제는 → 經濟(경제)는`、`컴퓨터 → 컴퓨터(computer)`。字幕工作台可独立安装，不需要网页版或 EPUB 版。
 
 ## 实际效果
 
@@ -17,11 +17,11 @@
 
 ## 安装
 
-下载并解压 [SRT v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.0/Korean-SRT-Annotator-v2.0.0.zip)，按[通用安装和升级说明](../../README.md#安装和升级)在 Chrome 或 Edge 加载含有 `manifest.json` 的文件夹。升级时先备份，再在原安装路径替换文件并重新加载。
+下载并解压 [SRT v2.0.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.1/Korean-SRT-Annotator-v2.0.1.zip)，按[通用安装和升级说明](../../README.md#安装和升级)在 Chrome 或 Edge 加载含有 `manifest.json` 的文件夹。升级时先备份，再在原安装路径替换文件并重新加载。
 
 ## 词典
 
-在扩展弹窗打开「词典 / API 设置」。下载 [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.2/hanja_dict.zip)，解压后导入 DB；也可以直接导入[韩国国立国语院官方 JSON 词典 ZIP](https://krdict.korean.go.kr/download/downloadPopup)。常规本地标注不需要 API。
+在扩展弹窗打开「词典 / API 设置」。下载 [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/hanja_dict.zip)，解压后导入 DB；也可以直接导入[韩国国立国语院官方 JSON 词典 ZIP](https://krdict.korean.go.kr/download/downloadPopup)。常规本地标注不需要 API。
 
 ## 使用
 
@@ -41,6 +41,6 @@
 
 ## 更新日志
 
-**v2.0.0：** 迁入统一仓库并共享标注、词典和模型审核内核；字幕工作台、预览、原时间轴和输出方式保持独立。[完整发布说明](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/srt-v2.0.0)。
+**v2.0.1：** 修复混合词源的分段与校验，支持相邻的拉丁字母和汉字。[完整发布说明](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/srt-v2.0.1)。
 
 感谢 Kiwi、Pyodide 和韩国国立国语院《韩国语基础词典》。详见[第三方声明](../../packages/shared/THIRD_PARTY_NOTICES.md)。

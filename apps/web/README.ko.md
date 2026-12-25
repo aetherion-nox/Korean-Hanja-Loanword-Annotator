@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · **한국어**
 
-[Web v2.0.6 ZIP 받기](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/Korean-Web-Annotator-v2.0.6.zip) · [v2.0.6 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.6-stable)
+[Web v2.0.7 ZIP 받기](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/Korean-Web-Annotator-v2.0.7.zip) · [v2.0.7 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.7-stable)
 
 한국어 웹 페이지에 한자어와 외래어의 원어를 표시합니다. 페이지 전체 및 선택 영역의 기본 주석 처리는 브라우저에서 실행되며, 필요하면 AI로 애매한 사전 항목을 검토할 수 있습니다. 기본 기능에는 API 키나 로컬 서버가 필요하지 않습니다.
 
 ## 1. 확장 프로그램 설치
 
-1. [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/Korean-Web-Annotator-v2.0.6.zip)에서 첨부된 **`Korean-Web-Annotator-v*.zip`**(전체 설치 패키지)을 다운로드하세요. GitHub에서 자동으로 제공하는 **Source code** ZIP은 사용하지 마세요.
+1. [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/Korean-Web-Annotator-v2.0.7.zip)에서 첨부된 **`Korean-Web-Annotator-v*.zip`**(전체 설치 패키지)을 다운로드하세요. GitHub에서 자동으로 제공하는 **Source code** ZIP은 사용하지 마세요.
 2. ZIP 압축을 풉니다. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켠 다음 **압축해제된 확장 프로그램 로드**로 `manifest.json`이 있는 폴더를 선택합니다.
 3. 휴대폰에서는 Quetta처럼 확장 프로그램을 불러올 수 있는 브라우저를 사용합니다.
 
@@ -55,4 +55,4 @@ API 검토 시 관련 웹 페이지 텍스트와 사전 후보가 설정한 모�
 - **업데이트 후에도 예전 오류가 발생함:** `chrome://extensions`에서 확장 프로그램을 다시 로드한 다음 열려 있던 탭도 새로 고치세요.
 - **수동 검토 배치가 남아 있음:** 탭을 열린 상태로 두고 각 배치의 JSON을 제출·검증하세요. 완료 전에 페이지를 새로 고치지 마세요.
 
-[다운로드 (Releases)](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/hanja_dict.zip) · [개인정보 처리방침](PRIVACY.md) · [서드파티 고지](../../packages/shared/THIRD_PARTY_NOTICES.md)
+[다운로드 (Releases)](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/hanja_dict.zip) · [개인정보 처리방침](PRIVACY.md) · [서드파티 고지](../../packages/shared/THIRD_PARTY_NOTICES.md)

@@ -8,9 +8,9 @@ A **Korean Hanja annotator** for Chrome and Edge, built for reading Korean in co
 
 | Extension | Choose it for | Direct download | Guide |
 | --- | --- | --- | --- |
-| Web | Read Korean web pages with in-text Hanja and original loanword spellings. | [Web v2.0.6 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/Korean-Web-Annotator-v2.0.6.zip) | [Product guide](apps/web/README.md) |
-| EPUB | Annotate a whole Korean ebook and export a new EPUB with its chapter structure. | [EPUB v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.0/Korean-EPUB-Annotator-v2.0.0.zip) | [Product guide](apps/epub/README.md) |
-| SRT subtitles | Annotate Korean or bilingual subtitles while keeping timecodes and other languages. | [SRT v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.0/Korean-SRT-Annotator-v2.0.0.zip) | [Product guide](apps/srt/README.md) |
+| Web | Read Korean web pages with in-text Hanja and original loanword spellings. | [Web v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/Korean-Web-Annotator-v2.0.7.zip) | [Product guide](apps/web/README.md) |
+| EPUB | Annotate a whole Korean ebook and export a new EPUB with its chapter structure. | [EPUB v2.0.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.1/Korean-EPUB-Annotator-v2.0.1.zip) | [Product guide](apps/epub/README.md) |
+| SRT subtitles | Annotate Korean or bilingual subtitles while keeping timecodes and other languages. | [SRT v2.0.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.1/Korean-SRT-Annotator-v2.0.1.zip) | [Product guide](apps/srt/README.md) |
 
 ## How is it different from a pop-up dictionary?
 
@@ -26,7 +26,7 @@ Annotations appear in the text instead of in a pop-up you have to open for every
 
 Extract the prebuilt ZIP and import the DB file. Alternatively, import the official Korean Basic Dictionary JSON ZIP directly.
 
-- [Prebuilt dictionary ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/hanja_dict.zip)
+- [Prebuilt dictionary ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/hanja_dict.zip)
 - [Official dictionary download](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## Optional model review
