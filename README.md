@@ -8,9 +8,9 @@
 
 | 扩展 | 适用场景 | 直接下载 | 详细指南 |
 | --- | --- | --- | --- |
-| 网页版 | 在韩语网页上边读边看汉字和外来语原词。 | [Web v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/Korean-Web-Annotator-v2.0.7.zip) | [详细说明](apps/web/README.md) |
-| EPUB 版 | 标注整本韩语电子书，保留章节结构并导出 EPUB。 | [EPUB v2.0.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.1/Korean-EPUB-Annotator-v2.0.1.zip) | [详细说明](apps/epub/README.md) |
-| SRT 字幕版 | 标注韩语或双语字幕，保留时间轴和其他语言行。 | [SRT v2.0.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.1/Korean-SRT-Annotator-v2.0.1.zip) | [详细说明](apps/srt/README.md) |
+| 网页版 | 在韩语网页上边读边看汉字和外来语原词。 | [Web v2.0.8 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.8-stable/Korean-Web-Annotator-v2.0.8.zip) | [详细说明](apps/web/README.md) |
+| EPUB 版 | 标注整本韩语电子书，保留章节结构并导出 EPUB。 | [EPUB v2.0.2 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.2/Korean-EPUB-Annotator-v2.0.2.zip) | [详细说明](apps/epub/README.md) |
+| SRT 字幕版 | 标注韩语或双语字幕，保留时间轴和其他语言行。 | [SRT v2.0.2 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.2/Korean-SRT-Annotator-v2.0.2.zip) | [详细说明](apps/srt/README.md) |
 
 ## 和词典弹窗有什么区别？
 
@@ -26,7 +26,7 @@
 
 下载预制词典并解压，导入其中的 DB；也可直接导入韩国国立国语院的官方 JSON 词典 ZIP。
 
-- [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.7-stable/hanja_dict.zip)
+- [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.8-stable/hanja_dict.zip)
 - [官方词典下载](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## 可选：模型审核
