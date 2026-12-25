@@ -1,0 +1,30 @@
+name: Archive previous compound releases
+on:
+  push:
+    branches: [maintenance/archive-pre-compound-examples]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.event.created && startsWith(github.event.head_commit.message, 'Archive previous compound releases')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify replacements and archive only previous versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > releases.json
+          jq -e 'any(.[]; .tag_name=="web-v2.0.10-stable" and .draft==false and .prerelease==false and .target_commitish=="7a68a0a24fae7da8ff320e79177bb4c46c91d93b" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .tag_name=="web-v2.0.19" and .draft==false and .prerelease==true and .target_commitish=="c328e78e48c0ba8d6f5b0524cdaffe84367f9ed8" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .tag_name=="epub-v2.0.4" and .draft==false and .prerelease==false and .target_commitish=="7a68a0a24fae7da8ff320e79177bb4c46c91d93b" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .tag_name=="srt-v2.0.4" and .draft==false and .prerelease==false and .target_commitish=="7a68a0a24fae7da8ff320e79177bb4c46c91d93b" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .id==497816364 and .tag_name=="web-v2.0.9-stable" and ([.assets[].id]|sort)==[943250247,943250248,943250251])' releases.json
+          jq -e 'any(.[]; .id==497816070 and .tag_name=="srt-v2.0.3" and ([.assets[].id]|sort)==[943248343,943248344])' releases.json
+          jq -e 'any(.[]; .id==497815764 and .tag_name=="epub-v2.0.3" and ([.assets[].id]|sort)==[943246598,943246600])' releases.json
+          jq -e 'any(.[]; .id==497817641 and .tag_name=="web-v2.0.18" and ([.assets[].id]|sort)==[943257110,943257111,943257112])' releases.json
+          gh api --method PATCH "$api/497816364" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497816070" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497815764" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497817641" -F draft=true --jq '.draft' | grep -x true
