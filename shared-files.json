@@ -1032,5 +1032,21 @@
       "web",
       "epub"
     ]
+  },
+  "tests/shared/adjacent-origin-alignment.test.mjs": {
+    "target": "tests/adjacent-origin-alignment.test.mjs",
+    "products": [
+      "web",
+      "epub",
+      "srt"
+    ]
+  },
+  "tests/shared/origin-display.test.mjs": {
+    "target": "tests/origin-display.test.mjs",
+    "products": [
+      "web",
+      "epub",
+      "srt"
+    ]
   }
 }
