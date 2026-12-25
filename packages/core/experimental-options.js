@@ -26,7 +26,7 @@ export function buildExperimentalOriginInstructions(config={}){
    ...(hanja?["금기도→禁忌도","재확인도→재確認도"]:[]),
    ...(hanja&&loanword?["게임산업→game産業","문화센터→文化center","오사카성→Osaka城 (only 성 has a Sino-Korean reading)","뉴욕시→New York市"]:[])
   ].join(", ")+".",
-  ...(hanja?["For names prefer a matching pooled p ID or verified_person_hanja. Direct Hanja requires reliable identity and genuine spelling. Never guess from pronunciation. If unsure use null."]:[]),
+  ...(hanja?["For names prefer a matching pooled p ID or verified_person_hanja. Direct Hanja requires reliable evidence of the exact person's identity and real Hanja spelling. Never guess a name from its pronunciation. If unsure use null."]:[]),
   "Output exactly one {t,c} row per target unless superseded by a validated segmentation repair. c is a matching pooled p ID, an authentic enabled source spelling or JSON null. Results and repair objects follow separate rules."
  ].join('\n');
 }
