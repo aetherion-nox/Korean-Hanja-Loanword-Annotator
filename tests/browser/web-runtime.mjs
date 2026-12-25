@@ -45,7 +45,7 @@ async function run(mode){
     const modes={hanja:true,loanword:true};
     const normal=await call('analyze-batch',{texts,modes});
     const masked=await call('analyze-batch',{texts,modes:{...modes,maskDictionarySenses:true,allowNoDictionary:true,experimentalHanja:true}});
-    const standalone=await call('analyze-no-dictionary',{text:texts[1],modes});
+    const standalone=await call('analyze-no-dictionary',{text:texts[1],modes:{...modes,allowNoDictionary:true,experimentalHanja:true}});
     for(const item of [...normal,...masked,standalone])if(item.stats)delete item.stats.timings_ms;
     return {runtime,ready:status.ready,results:{normal,masked,standalone}};
    }finally{w.terminate();}
