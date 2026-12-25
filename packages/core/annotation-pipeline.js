@@ -37,7 +37,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
   if(progress?.stage==='startup-cache'){
    emit('DIAGNOSTIC',{diagnostic:{stage:'performance',level:'info',message:progress.identity?
     '已读取词典身份，可复用有效段落缓存（'+progress.elapsedMs+'ms）':
-    '启动索引'+(progress.restored?'已复用':'首次建立或回退')+'，词典读取 '+progress.readMs+'ms，并行准备共 '+progress.parallelMs+'ms，状态查询 '+progress.statusMs+'ms，预热 '+(progress.warmupMs??'未执行')+'ms',detail:JSON.stringify(progress)}});
+    '启动索引'+(progress.restored?'已复用':'首次建立或回退')+(progress.paged?'，词典按需读取 ':'，词典整库读取 ')+progress.readMs+'ms，并行准备共 '+progress.parallelMs+'ms，状态查询 '+progress.statusMs+'ms，预热 '+(progress.warmupMs??'未执行')+'ms',detail:JSON.stringify(progress)}});
    return;
   }
   if(progress?.stage==='engine-queue'&&progress.queueMs>=250)

@@ -8,13 +8,14 @@ const root=new URL('../',import.meta.url);
 const program=(await readFile(new URL('engine-page.js',root),'utf8'))
  .replace(/^import .*;\n/gm,'').replaceAll('import.meta.url',JSON.stringify(root.href));
 
-function host(files=new Map([['dictionary',new ArrayBuffer(1)]]),version='2.0.11'){
+function host(files=new Map([['dictionary',new ArrayBuffer(1)]]),version='2.0.11',failMirror=false){
  let receive,block;
  const calls=[],events=[],timers=[];
  function storage(action,key,value){
   if(action==='has')return Promise.resolve(files.has(key));
   if(action==='get')return Promise.resolve(structuredClone(files.get(key)));
   if(key==='dictionary'){
+   files.delete('web-dictionary-mirror');
    files.delete('web-startup-status');
    files.delete('web-startup-index');
   }
@@ -26,6 +27,7 @@ function host(files=new Map([['dictionary',new ArrayBuffer(1)]]),version='2.0.11
   postMessage({id,request}){
    calls.push(request);
    const finish=()=>{
+    if(request.mirror&&failMirror){this.onmessage({data:{id,ok:false,error:'OPFS unavailable'}});return;}
     let result={ready:true,engine_version:'rules',dictionary_fingerprint:'A'};
     if(request.action==='save-startup')result={database:new Uint8Array([3,4]).buffer};
     if(request.action==='import-db')result.database=new ArrayBuffer(2);
@@ -112,13 +114,31 @@ test('first migration releases fresh identity before the first full index build 
  await warm;
  assert.equal(h.calls.filter(c=>c.action==='status').length,1);
 });
-test('replacing a dictionary discards both persistent records',async()=>{
+test('import finishes warming and writes fresh status and index before returning',async()=>{
  const files=await populated();
+ const old=files.get('web-startup-index');
+ files.set('web-dictionary-mirror',{size:100});
  files.set('upload',{kind:'db',name:'replacement.db',bytes:new ArrayBuffer(1)});
  const h=host(files);
  assert.ok((await h.send('import',{upload:'upload'})).ok);
- assert.ok(!files.has('web-startup-status'));
- assert.ok(!files.has('web-startup-index'));
- await h.send('status',{progressId:'replacement'});
- assert.equal(h.calls.at(-1).action,'status');
+ assert.ok(files.has('web-startup-status'));
+ assert.ok(files.has('web-startup-index'));
+ assert.notEqual(files.get('web-startup-index'),old);
+ assert.ok(!files.has('web-dictionary-mirror'));
+ assert.deepEqual(h.calls.map(x=>x.action),['import-db','status','warmup','save-startup']);
+});
+test('a mirror avoids DB transfer and a bad mirror retries from the original',async()=>{
+ for(const fail of [false,true]){
+  const files=await populated();
+  files.set('web-dictionary-mirror',{size:100});
+  const h=host(files,'2.0.11',fail);
+  const result=await h.send('warmup');
+  assert.ok(result.ok,result.error);
+  const calls=h.calls.filter(x=>x.action==='status');
+  assert.ok(calls[0].mirror);
+  assert.ok(!calls[0].database);
+  assert.equal(calls.length,fail?2:1);
+  if(fail)assert.ok(calls[1].database);
+  assert.equal(files.has('web-dictionary-mirror'),!fail);
+ }
 });

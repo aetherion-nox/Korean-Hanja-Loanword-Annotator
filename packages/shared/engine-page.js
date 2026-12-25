@@ -10,6 +10,7 @@ const abortError=()=>Error('Browser engine request cancelled');
 // Only the Web host opts in. Never serve cached status across queued writes.
 const STATUS_KEY='web-startup-status', INDEX_KEY='web-startup-index';
 let writes=0, revision=0, saveTimer, savedIndexes=false;
+let pagedActive=false;
 let lastStartup=null, busy=0, startupStep=null, liveIdentity=null;
 const identityWaiters=new Set();
 function publishIdentity(value){
@@ -42,9 +43,61 @@ async function rememberStatus(status){
 }
 async function readIndexes(){
  const item=await storage('get',INDEX_KEY);
- if(item?.version===cacheVersion()&&item.bytes instanceof ArrayBuffer&&
+ if((item?.version===cacheVersion()||item?.version==='v1/2.0.12')&&item.bytes instanceof ArrayBuffer&&
     await digest(item.bytes)===item.digest)return item.bytes;
 }
+const MIRROR='web-dictionary-mirror', DB_FILE='web-dictionary-v1.sqlite';
+async function removeMirror(){
+ try{const root=await navigator.storage.getDirectory();await root.removeEntry(DB_FILE);}catch{}
+}
+async function writeMirror(bytes,work){
+ if(!globalThis.navigator?.storage?.getDirectory||
+    !(bytes instanceof ArrayBuffer)||bytes.byteLength<64*1024*1024)return;
+ let out;
+ try{
+  if(!(await work({action:'check-paging'})).supported)return;
+  const root=await navigator.storage.getDirectory();
+  const file=await root.getFileHandle(DB_FILE,{create:true});
+  out=await file.createWritable();
+  const chunk=4*1024*1024;
+  for(let i=0;i<bytes.byteLength;i+=chunk)
+   await out.write(new Uint8Array(bytes,i,Math.min(chunk,bytes.byteLength-i)));
+  await out.close();out=null;
+  const saved=await file.getFile();
+  if(saved.size!==bytes.byteLength)throw Error('Incomplete database mirror');
+  await storage('put',MIRROR,{size:saved.size,mtime:saved.lastModified});
+ }catch{
+  try{await out?.abort();}catch{}
+  await removeMirror();
+ }
+}
+async function loadDatabase(web,hasIndex,work){
+ if(web&&hasIndex){
+  const mirror=await storage('get',MIRROR).catch(()=>null);
+  if(mirror?.size&&await storage('has','dictionary'))return {mirror};
+ }
+ const saved=await storage('get','dictionary');
+ if(web&&saved&&!await storage('has',MIRROR).catch(()=>false))await writeMirror(saved,work);
+ return {saved};
+}
+async function prepareImported(work){
+ const identity=await work({action:'status'});
+ if(!identity.ready)return;
+ await rememberStatus(identity).catch(()=>{});
+ await work({action:'warmup'});
+ preloaded=true;
+ for(;;){
+  const part=await work({action:'save-startup'});
+  if(part.more)continue;
+  if(part.database){
+   const bytes=part.database;
+   await storage('put',INDEX_KEY,{version:cacheVersion(),digest:await digest(bytes),bytes});
+   savedIndexes=true;
+  }
+  return;
+ }
+}
+
 function scheduleIndexes(delay=1500){
  if(savedIndexes||!worker||saveTimer||writes)return;
  const owner=worker, generation=revision;
@@ -68,7 +121,7 @@ function scheduleIndexes(delay=1500){
 }
 
 function resetWorker(reason=Error('Browser worker reset')){
- publishIdentity(null);
+ pagedActive=false;publishIdentity(null);
  clearTimeout(saveTimer);saveTimer=null;savedIndexes=false;lastStartup=null;
  const old=worker;worker=null;hydrated=false;dictionaryAvailable=false;preloaded=false;
  if(old){old.onmessage=null;old.onerror=null;old.onmessageerror=null;old.terminate();}
@@ -114,21 +167,22 @@ async function dispatch(request,signal){
  check();
  const isAnalysis=request.action==='analyze'||request.action==='analyze-batch';
  // Masked reviews still hydrate the imported database for native-only local protection.
- if(request.action==='clear'){resetWorker();await storage('delete','dictionary');return {ready:false,dictionary_loaded:false};}
+ if(request.action==='clear'){resetWorker();await storage('delete','dictionary');await removeMirror();return {ready:false,dictionary_loaded:false};}
  if(request.action==='warmup'&&preloaded)return {ready:true,preloaded:true};
  const missing='当前插件没有已保存的词典。请打开插件设置，选择 ZIP 或电脑预处理的 DB 文件并导入；重新安装插件或更换扩展身份后需要再次导入。';
  if(!hydrated&&request.action!=='import'){
-  const web=request.webStartup===true;
+  const web=request.webStartup===true||chrome.runtime.getManifest?.().name?.endsWith('(Web)')===true;
   const started=Date.now();
   if(web&&request.action==='warmup')startupProgress('runtime');
   const prepare=web&&(request.action==='warmup'||isAnalysis)&&await storage('has','dictionary');
   const read=async()=>{
-   const [db,indexes]=await Promise.all([storage('get','dictionary'),web?readIndexes().catch(()=>null):null]);
+   const indexes=web?await readIndexes().catch(()=>null):null;
+   const db=await loadDatabase(web&&!request.noMirror,!!indexes,work);
    return [db,indexes,Date.now()-started];
   };
-  const [[saved,startupBytes,readMs]]=await Promise.all([read(),prepare?work({action:'prepare-runtime'}):null]);
+  const [[{saved,mirror},startupBytes,readMs]]=await Promise.all([read(),prepare?work({action:'prepare-runtime'}):null]);
   check();
-  if(!saved){
+  if(!saved&&!mirror){
    if(request.action==='warmup')return {ready:false,skipped:true};
    if(request.action==='status'&&request.allowNoDictionary===true)return {...(request.maskDictionarySenses===true?MASKED_DICTIONARY_IDENTITY:NO_DICTIONARY_IDENTITY)};
    if(isAnalysis&&request.modes?.allowNoDictionary===true){
@@ -139,11 +193,21 @@ async function dispatch(request,signal){
   if(request.progressId)reportProgress(request.progressId,{stage:'dictionary'});
   const loaded=Date.now();
   if(web&&request.action==='warmup')startupProgress(startupBytes?'restore':'stats');
-  const status=await work({action:'status',database:saved,startupBytes,progressId:request.progressId,maskDictionarySenses:request.maskDictionarySenses===true},[saved,startupBytes].filter(Boolean));
-  if(web&&saved&&status.ready){
+  let status;
+  try{
+   status=await work({action:'status',database:saved,mirror,startupBytes,progressId:request.progressId,maskDictionarySenses:request.maskDictionarySenses===true},[saved,startupBytes].filter(Boolean));
+  }catch(error){
+   if(!mirror||signal.aborted)throw error;
+   resetWorker();
+   await storage('delete',MIRROR).catch(()=>{});
+   await removeMirror();
+   return dispatch({...request,noMirror:true},signal);
+  }
+  pagedActive=!!mirror;
+  if(web&&(saved||mirror)&&status.ready){
    if(!request.maskDictionarySenses&&!writes)publishIdentity(status);
    savedIndexes=status.startupRestored===true;
-   lastStartup={readMs,parallelMs:loaded-started,statusMs:Date.now()-loaded,restored:savedIndexes};
+   lastStartup={paged:!!mirror,readMs,parallelMs:loaded-started,statusMs:Date.now()-loaded,restored:savedIndexes};
    if(!request.maskDictionarySenses)await rememberStatus(status).catch(()=>{});
   }
   dictionaryAvailable=Boolean(saved&&status.ready);hydrated=true;
@@ -163,12 +227,19 @@ async function dispatch(request,signal){
   throw Error(missing+' 无词典时必须开启实验性词源补全和模型审核。');
  }
  if(request.action==='import'){
-  preloaded=false;savedIndexes=false;lastStartup=null;
+  pagedActive=false;preloaded=false;savedIndexes=false;lastStartup=null;
   const upload=await storage('get',request.upload);if(!upload)throw Error('Dictionary upload expired');
   try{
    const result=await work({action:upload.kind==='db'?'import-db':'import',filename:upload.name,bytes:upload.bytes},[upload.bytes]);
    await storage('put','dictionary',result.database);
+   await removeMirror();
+   const webImport=request.webStartup===true||chrome.runtime.getManifest?.().name?.endsWith('(Web)');
+   if(webImport)await writeMirror(result.database,work);
    hydrated=true;dictionaryAvailable=true;delete result.database;
+   if(webImport){
+    try{await prepareImported(work);}
+    catch{resetWorker();console.warn('[KRA] Dictionary saved. Startup optimization deferred.');}
+   }
    return result;
   }catch(error){resetWorker();throw error;}
  }
@@ -183,6 +254,12 @@ async function dispatch(request,signal){
   if(request.webStartup&&(isAnalysis||request.action==='warmup'))scheduleIndexes();
   return result;
  }catch(error){
+  if(pagedActive&&!signal.aborted&&/OPFS|disk I.O error|database disk image is malformed|unable to open database file/i.test(String(error.message))){
+   resetWorker();
+   await storage('delete',MIRROR).catch(()=>{});
+   await removeMirror();
+   return dispatch({...request,noMirror:true},signal);
+  }
   if(!['analyze','analyze-batch','warmup'].includes(request.action)||!String(error.message).includes('Dictionary database not found'))throw error;
   const saved=await storage('get','dictionary');check();resetWorker();if(!saved)throw Error(missing);
   const status=await work({action:'status',database:saved},[saved]);
@@ -204,7 +281,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(request.action==='cancel'){
   jobs.get(requestId)?.abort();reply({ok:true,result:{cancelled:true}});return;
  }
- if(['prepare-runtime','save-startup'].includes(request.action)){
+ if(['prepare-runtime','save-startup','check-paging'].includes(request.action)){
   reply({ok:false,error:'Internal worker operation'});return;
  }
  const controller=new AbortController();

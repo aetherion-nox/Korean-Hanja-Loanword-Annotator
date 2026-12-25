@@ -53,7 +53,58 @@ function takeSnapshot(){
  }
 }
 
+// A read-only MEMFS node backed by a dedicated-worker OPFS sync handle.
+// Keep 32 MiB of hot blocks rather than cloning the complete SQLite file.
+let activeFile;
+async function mountPagedDB(info){
+ const fs=python.FS,path='/data/hanja_dict.db';
+ const root=await navigator.storage.getDirectory();
+ const file=await root.getFileHandle('web-dictionary-v1.sqlite');
+ if((await file.getFile()).lastModified!==info.mtime)throw Error('Dictionary mirror changed');
+ const handle=await file.createSyncAccessHandle();
+ let created=false;
+ try{
+  if(handle.getSize()!==info.size)throw Error('Dictionary size changed');
+  const blockSize=65536,blocks=new Map();
+  fs.writeFile(path,new Uint8Array(0));created=true;
+  const node=fs.analyzePath(path).object;
+  if(!node?.stream_ops?.read||!node.stream_ops.llseek)throw Error('Missing file operations');
+  node.usedBytes=info.size;
+  node.stream_ops={...node.stream_ops,mmap:undefined,write:undefined,
+   read(stream,dst,offset,length,position){
+    let copied=0;
+    while(copied<length&&position<info.size){
+     const at=Math.floor(position/blockSize)*blockSize;
+     let bytes=blocks.get(at);
+     if(!bytes){
+      bytes=new Uint8Array(Math.min(blockSize,info.size-at));
+      let n=0;
+      while(n<bytes.length){
+       const read=handle.read(bytes.subarray(n),{at:at+n});
+       if(!read)throw Error('OPFS dictionary read failed');
+       n+=read;
+      }
+      if(blocks.size>=512)blocks.delete(blocks.keys().next().value);
+     }else blocks.delete(at);
+     blocks.set(at,bytes);
+     const start=position-at,count=Math.min(length-copied,bytes.length-start);
+     dst.set(bytes.subarray(start,start+count),offset+copied);
+     position+=count;copied+=count;
+    }
+    return copied;
+   }};
+  activeFile=handle;
+ }catch(error){
+  handle.close();
+  if(created)fs.unlink(path);
+  throw error;
+ }
+}
+
 async function dispatch(request,progress=()=>{}){
+ if(request.action==='check-paging'){
+  return {supported:typeof globalThis.FileSystemFileHandle?.prototype?.createSyncAccessHandle==='function'};
+ }
  if(request.action==='save-startup'){
   try{return takeSnapshot();}catch{
    if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
@@ -61,6 +112,7 @@ async function dispatch(request,progress=()=>{}){
   }
  }
  if(request.action==='import'||request.action==='import-db'){
+  if(activeFile){activeFile.close();activeFile=null;python.FS.unlink('/data/hanja_dict.db');}
   snapshotReady=false;
   if(python?.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
  }
@@ -83,12 +135,14 @@ async function dispatch(request,progress=()=>{}){
  if(!initialization)progress({stage:'dictionary'});
  await initialize();
  if(['analyze','analyze-batch','warmup'].includes(request.action)){if(!kiwiInitialization)progress({stage:'tokenizer'});await initializeKiwi();if(request.action==='analyze'||request.action==='analyze-batch')progress({stage:'analysis'});}
- if(request.database&&!python.FS.analyzePath('/data/hanja_dict.db').exists){python.FS.writeFile('/data/hanja_dict.db',new Uint8Array(request.database),{canOwn:true});
+ if((request.database||request.mirror)&&!python.FS.analyzePath('/data/hanja_dict.db').exists){
+  if(request.mirror)await mountPagedDB(request.mirror);
+  else python.FS.writeFile('/data/hanja_dict.db',new Uint8Array(request.database),{canOwn:true});
   if(request.startupBytes){
    try{mountSnapshot(request.startupBytes);}catch{python.runPython('browser_bridge.set_startup()');}
   }
  }
- let payload={...request};delete payload.database;delete payload.startupBytes;
+ let payload={...request};delete payload.database;delete payload.mirror;delete payload.startupBytes;
  let maskedAnalyses=null;
  if((request.action==='analyze'||request.action==='analyze-batch')&&request.modes?.maskDictionarySenses===true){
   const texts=request.action==='analyze'?[request.text]:request.texts;
@@ -120,6 +174,7 @@ async function dispatch(request,progress=()=>{}){
    if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
    result.startupRestored=snapshotReady;
   }
+  if(request.mirror&&!snapshotReady)throw Error('Paged dictionary index mismatch');
   if(request.maskDictionarySenses===true&&result.ready)return {...maskedDictionaryIdentity(result.dictionary_fingerprint),dictionary_loaded:true,startupRestored:result.startupRestored};
   result.dictionary_loaded=result.ready;
  }
