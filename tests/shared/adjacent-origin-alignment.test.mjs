@@ -45,3 +45,32 @@ test('reject ambiguous, empty, invalid and misanchored spans',()=>{
   ['가'.repeat(100),'X가'.repeat(15)+'Y나']])
   assert.equal(literalOriginOption(target(s),c,config),null);
 });
+
+import {buildManualPrompt,buildReviewInstructions} from '../review-payload.js';
+test('compound coverage applies to experimental prompts, including manual and retry',()=>{
+ const t=target('도요타자동차');
+ const rule='Never use one part for the whole';
+ for(const mode of [config,{experimentalLoanword:true},{experimentalHanja:true}]){
+  for(const extra of [{},{dictionaryFree:true},{dictionaryCorrectionOnly:true},{smartSegmentation:true}]){
+   const settings={...mode,...extra};
+   for(const prompt of [buildReviewInstructions(settings),buildManualPrompt(t.context,[t],'test',settings)])
+    assert.equal(prompt.split(rule).length,2);
+  }
+ }
+ assert.equal(buildReviewInstructions({}).includes(rule),false);
+});
+test('keep exact Hangul for unconverted parts and preserve the null fallback',()=>{
+ const t=target('도요타자동차');
+ for(const [c,settings,expected] of [
+  ['Toyota자동차',{experimentalLoanword:true},[['도요타','Toyota']]],
+  ['도요타自動車',{experimentalHanja:true},[['자동차','自動車']]],
+  ['Toyota',config,[['도요타자동차','Toyota']]]
+ ]){
+  const option=literalOriginOption(t,c,settings);
+  assert.ok(option);
+  assert.deepEqual(projectAnnotation(t.context,{...t,...option}).map(a=>[a.surface,a.replacement]),expected);
+ }
+ const keep={choice_id:null,type:'keep',replacement:t.surface,entry_id:null,definitions:[]};
+ const result=validateExperimentalChoices([{...t,options:[keep]}],{results:[{t:t.target_id,c:null}]},config);
+ assert.equal(result.accepted[0].option.type,'keep');
+});
