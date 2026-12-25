@@ -34,6 +34,12 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
  const sendResult=createOrderedResultRelay(post);
  const emit=(type,extra={})=>{signal?.throwIfAborted();return sendResult({type,operationId:message.operationId,...(smartSegmentation?{smartSegmentation:true}:{}),engine_version:identity?.engine_version,dictionary_fingerprint:identity?.dictionary_fingerprint,dictionary_metadata:identity?.dictionary_metadata,...extra,stats:{...stats},completedSentences,totalSentences,percent:Math.round(completedSentences/totalSentences*100)});};
  const loading=progress=>{
+  if(progress?.stage==='startup-cache'){
+   emit('DIAGNOSTIC',{diagnostic:{stage:'performance',level:'info',message:progress.identity?
+    '已读取词典身份，可复用有效段落缓存（'+progress.elapsedMs+'ms）':
+    '启动索引'+(progress.restored?'已复用':'首次建立或回退')+'，词典读取 '+progress.readMs+'ms，并行准备共 '+progress.parallelMs+'ms，状态查询 '+progress.statusMs+'ms，预热 '+(progress.warmupMs??'未执行')+'ms',detail:JSON.stringify(progress)}});
+   return;
+  }
   if(progress?.stage==='engine-queue'&&progress.queueMs>=250)
    emit('DIAGNOSTIC',{diagnostic:{stage:'performance',level:progress.queueMs>=1000?'warning':'info',
     message:'本地引擎排队 '+progress.queueMs+'ms（'+progress.action+'）',

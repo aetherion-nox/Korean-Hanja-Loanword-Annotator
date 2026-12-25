@@ -44,6 +44,156 @@ def configure(tokenizer, project_root=None, database=DB_PATH, progress_callback=
     sys.modules['backend.bootstrap'] = bootstrap
     _engine = None
     _stats_cache.clear()
+    set_startup()
+
+# Data-only index file. No Python objects or executable serialization.
+# Partition large mappings so a cold start does not construct millions of
+# Python objects. Only buckets touched by a lookup are decoded.
+class _BucketMap:
+    def __init__(self, stream, spec, kind):
+        from functools import lru_cache
+        self.stream = stream
+        self.kind = kind
+        self.count, self.offsets = spec
+        self.read = lru_cache(maxsize=96)(self._read)
+
+    def __bool__(self):
+        return bool(self.count)
+
+    def _read(self, bucket):
+        begin, end = self.offsets[bucket:bucket + 2]
+        if begin == end:
+            return {}
+        self.stream.seek(begin)
+        values = json.loads(self.stream.read(end - begin))
+        if self.kind in ('pairs', 'phrases'):
+            return {tuple(k): v for k, v in values}
+        return dict(values)
+
+    def __getitem__(self, key):
+        return self.read(_bucket(key, len(self.offsets)-1))[key]
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __contains__(self, key):
+        return self.get(key) is not None
+
+
+def _bucket(key, size):
+    import zlib
+    word = '\0'.join(key) if isinstance(key, tuple) else key
+    return zlib.crc32(word.encode('utf-8')) % size
+
+
+def _pack(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+
+
+def _write_map(stream, mapping):
+    size = min(65536, max(1, len(mapping) // 12))
+    groups = [[] for _ in range(size)]
+    for i, key in enumerate(mapping):
+        groups[_bucket(key, size)].append(key)
+        if i % 2048 == 2047:
+            yield
+    offsets = [stream.tell()]
+    for i, group in enumerate(groups):
+        if group:
+            stream.write(_pack([(key, mapping[key]) for key in group]))
+        offsets.append(stream.tell())
+        if i % 32 == 31:
+            yield
+    return len(mapping), offsets
+
+
+def export_startup(path):
+    if not _engine or not _engine.dictionary or not _engine._ready:
+        return False
+    stats = getattr(_engine, 'startup_stats', None)
+    if stats is None:
+        return False
+    d = _engine.dictionary
+    if d._phrase_index is None or d._edge_alias_index is None or getattr(_engine, 'startup_maps', None) is not None:
+        return False
+    maps = (d._collocations, d._edge_alias_index, d._phrase_index.phrases, d._phrase_index.children)
+    with open(path, 'wb') as f:
+        directory = []
+        for mapping in maps:
+            directory.append((yield from _write_map(f, mapping)))
+        header = _pack([_engine.fingerprint, _engine.dictionary_metadata, _engine_version(),
+                        stats, directory])
+        f.write(header)
+        f.write(len(header).to_bytes(4, 'little'))
+    return True
+
+
+def _engine_version():
+    from backend.analysis import ENGINE_VERSION
+    return ENGINE_VERSION
+
+
+_startup_file = None
+_startup_maps = None
+_exporter = None
+
+
+def export_slice():
+    """Yield to the worker queue between bounded groups of index rows."""
+    from time import perf_counter
+    global _exporter
+    if _exporter is None:
+        _exporter = export_startup('/data/startup-v1.bin')
+    deadline = perf_counter() + 0.018
+    try:
+        while True:
+            next(_exporter)
+            if perf_counter() >= deadline:
+                return 'more'
+    except StopIteration as done:
+        _exporter = None
+        return 'ready' if done.value else 'skip'
+    except Exception:
+        _exporter = None
+        raise
+
+
+def _restore_startup(fingerprint, metadata):
+    global _startup_file, _startup_maps
+    path, _startup_file = _startup_file, None
+    if not path:
+        return None
+    stream = open(path, 'rb')
+    try:
+        end = stream.seek(-4, 2)
+        size = int.from_bytes(stream.read(4), 'little')
+        stream.seek(end - size)
+        saved, meta, version, stats, directory = json.loads(stream.read(size))
+        if (saved, meta, version) != (fingerprint, metadata, _engine_version()):
+            stream.close()
+            return None
+        from types import SimpleNamespace
+        kinds = ('pairs', 'aliases', 'phrases', 'children')
+        pairs, aliases, phrases, children = (
+            _BucketMap(stream, spec, kind) for spec, kind in zip(directory, kinds, strict=True))
+        _startup_maps = (pairs, aliases, SimpleNamespace(phrases=phrases, children=children))
+        return stats
+    except Exception:
+        stream.close()
+        return None
+
+
+def set_startup(path=None):
+    global _startup_file, _startup_maps, _exporter
+    if _exporter is not None:
+        _exporter.close()
+        _exporter = None
+    _startup_file = path
+    _startup_maps = None
+
 
 async def _get_engine(db_path=None):
     global _engine
@@ -51,6 +201,10 @@ async def _get_engine(db_path=None):
     from backend.analysis import Engine
     if _engine is None or str(_engine.db_path) != str(Path(db_path)):
         _engine = Engine(db_path)
+        path = str(Path(db_path).resolve())
+        _engine.startup_stats = next((v for k,v in _stats_cache.items() if k[0] == path), None)
+        if _startup_maps is not None and Path(db_path).resolve() == Path(DB_PATH).resolve():
+            _engine.startup_maps = _startup_maps
     await _engine.initialize()
     return _engine
 
@@ -136,7 +290,9 @@ async def status(db_path=None):
         return (str(database), fingerprint, signature(database), signature(Path(str(database)+'-wal')))
     cache_key = snapshot()
     if cache_key not in _stats_cache:
-        statistics = await DictionaryService(str(database)).get_stats()
+        statistics = _restore_startup(fingerprint, metadata) if database == Path(DB_PATH).resolve() else None
+        if statistics is None:
+            statistics = await DictionaryService(str(database)).get_stats()
         _stats_cache.clear()
         cache_key = snapshot()
         _stats_cache[cache_key] = statistics
@@ -158,6 +314,10 @@ async def import_database(source, db_path=None):
     os.replace(source,destination)
     _engine = None
     _stats_cache.clear()
+    if destination == Path(DB_PATH).resolve():
+        # The validated source was moved intact. Keep its already computed
+        # counts until the next ordinary status check validates file identity.
+        _stats_cache[(str(destination), result['dictionary_fingerprint'], None, None)] = result['dictionary']
     return {'imported':True,**result}
 
 async def tokens(text, db_path=None):
@@ -207,12 +367,16 @@ def import_dictionary_json(zip_path, db_path=None): return json.dumps(import_dic
 async def request(raw):
     message = json.loads(raw) if isinstance(raw,str) else raw
     action = message.get('action')
+    if action in ('import','import-db'):
+        set_startup()
     database = message.get('db_path', DB_PATH)
     if action == 'status' and not Path(database).is_file():
         result = {'ready':False,'runtime':'browser','dictionary':None}
     elif action in ('status','initialize'):
         result = await status(database)
     elif action == 'warmup':
+        if _startup_maps is None:
+            _report_progress({'stage':'index-warmup','index':'collocations','event':'start'})
         engine=await _get_engine(database)
         if engine.dictionary is not None:
             dictionary=engine.dictionary

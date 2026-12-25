@@ -3107,7 +3107,13 @@
             a.longParagraph=null;
           }
         }
-        if(result.stage==='dictionary'){
+        if(result.stage==='startup-step'||result.stage==='index-warmup'){
+          const name=({runtime:'读取词典并启动分词器',stats:'读取词典统计信息',restore:'恢复已保存的词典索引',
+            indexes:'准备词典索引',collocations:'整理词语搭配','edge-alias':'整理词首和词尾别名',phrase:'整理跨分隔符词条'})[result.step||result.index];
+          if(name&&result.event!=='done'){
+            status(name+'…');trackTaskActivity(task,'prepare',name,true);
+          }
+        }else if(result.stage==='dictionary'){
           status('加载词典…');trackTaskActivity(task,'prepare','读取并连接本机词典',true);
         }else if(result.stage==='tokenizer'){
           status('初始化分词器…');trackTaskActivity(task,'prepare','初始化 Kiwi WASM 分词器',true);

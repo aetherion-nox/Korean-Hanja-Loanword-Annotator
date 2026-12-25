@@ -6,7 +6,70 @@ let worker,hydrated=false,dictionaryAvailable=false,preloaded=false,number=0;con
 // is stuck. Only it can terminate the worker and release the serial queue.
 const jobs=new Map();
 const abortError=()=>Error('Browser engine request cancelled');
+// IndexedDB invalidates both records atomically with dictionary replacement.
+// Only the Web host opts in. Never serve cached status across queued writes.
+const STATUS_KEY='web-startup-status', INDEX_KEY='web-startup-index';
+let writes=0, revision=0, saveTimer, savedIndexes=false;
+let lastStartup=null, busy=0, startupStep=null, liveIdentity=null;
+const identityWaiters=new Set();
+function publishIdentity(value){
+ liveIdentity=value;
+ for(const resolve of identityWaiters)resolve(value);
+ identityWaiters.clear();
+}
+const waitingPages=new Set();
+function startupProgress(step){
+ startupStep=step;
+ if(step)for(const id of waitingPages)reportProgress(id,{stage:'startup-step',step});
+}
+const cacheVersion=()=> 'v1/'+chrome.runtime.getManifest().version;
+async function digest(data){
+ const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
+ return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function readStatus(){
+ const item=await storage('get',STATUS_KEY);
+ if(!item||item.version!==cacheVersion()||!item.value?.ready||
+    !item.value.dictionary_fingerprint||!item.value.engine_version)return;
+ if(await digest(new TextEncoder().encode(JSON.stringify(item.value)))!==item.digest)return;
+ if(await storage('has','dictionary'))return item.value;
+}
+async function rememberStatus(status){
+ const value={...status};
+ delete value.startupRestored;
+ const checksum=await digest(new TextEncoder().encode(JSON.stringify(value)));
+ await storage('put',STATUS_KEY,{version:cacheVersion(),value,digest:checksum});
+}
+async function readIndexes(){
+ const item=await storage('get',INDEX_KEY);
+ if(item?.version===cacheVersion()&&item.bytes instanceof ArrayBuffer&&
+    await digest(item.bytes)===item.digest)return item.bytes;
+}
+function scheduleIndexes(delay=1500){
+ if(savedIndexes||!worker||saveTimer||writes)return;
+ const owner=worker, generation=revision;
+ saveTimer=setTimeout(()=>{
+  saveTimer=null;
+  if(worker!==owner||generation!==revision||writes)return;
+  if(busy){scheduleIndexes();return;}
+  const save=queue.then(async()=>{
+   if(owner!==worker||generation!==revision||writes||busy)return;
+   const {database:bytes,more,failed}=await workerWork({action:'save-startup'});
+   if(more){scheduleIndexes(8);return;}
+   if(failed){console.warn('[KRA] Startup index unavailable, using live dictionary.');return;}
+   if(!bytes||owner!==worker||generation!==revision)return;
+   const checksum=await digest(bytes);
+   if(owner!==worker||generation!==revision)return;
+   await storage('put',INDEX_KEY,{version:cacheVersion(),digest:checksum,bytes});
+   savedIndexes=true;
+  });
+  queue=save.catch(()=>console.warn('[KRA] Startup index write skipped.'));
+ },delay);
+}
+
 function resetWorker(reason=Error('Browser worker reset')){
+ publishIdentity(null);
+ clearTimeout(saveTimer);saveTimer=null;savedIndexes=false;lastStartup=null;
  const old=worker;worker=null;hydrated=false;dictionaryAvailable=false;preloaded=false;
  if(old){old.onmessage=null;old.onerror=null;old.onmessageerror=null;old.terminate();}
  for(const pair of pending.values())pair.reject(reason);
@@ -14,14 +77,18 @@ function resetWorker(reason=Error('Browser worker reset')){
 }
 function workerLimits(request){
  if(['import','import-db'].includes(request.action))return [900000,2700000];
- if(['status','warmup'].includes(request.action))return [300000,900000];
+ if(['status','warmup','prepare-runtime'].includes(request.action))return [300000,900000];
  const chars=Math.max(request.text?.length||0,...(request.texts||[]).map(t=>t.length));
  return [Math.max(120000,Math.min(240000,chars*10+30000)),900000];
 }
 function getWorker(){
  if(worker)return worker;hydrated=false;worker=new Worker(new URL('./browser-worker.js',import.meta.url),{type:'module'});
  const instance=worker;
- worker.onmessage=({data})=>{if(worker!==instance)return;const pair=pending.get(data.id);if(!pair)return;if(data.progress){pair.touch(data.progress);if(pair.progressId)reportProgress(pair.progressId,data.progress);return;}if(data.ok)pair.resolve(data.result);else pair.reject(Error(data.error));};
+ worker.onmessage=({data})=>{if(worker!==instance)return;const pair=pending.get(data.id);if(!pair)return;if(data.progress){
+ if(startupStep&&data.progress.stage==='index-warmup'&&data.progress.event==='start'){
+  startupProgress(data.progress.index);
+ }
+ pair.touch(data.progress);if(pair.progressId)reportProgress(pair.progressId,data.progress);return;}if(data.ok)pair.resolve(data.result);else pair.reject(Error(data.error));};
  worker.onerror=event=>{if(worker===instance)resetWorker(Error('KRA_ENGINE_STALLED: '+(event.message||'Browser worker failed')));};
  worker.onmessageerror=()=>{if(worker===instance)resetWorker(Error('KRA_ENGINE_STALLED: invalid worker response'));};return worker;
 }
@@ -51,7 +118,16 @@ async function dispatch(request,signal){
  if(request.action==='warmup'&&preloaded)return {ready:true,preloaded:true};
  const missing='当前插件没有已保存的词典。请打开插件设置，选择 ZIP 或电脑预处理的 DB 文件并导入；重新安装插件或更换扩展身份后需要再次导入。';
  if(!hydrated&&request.action!=='import'){
-  const saved=await storage('get','dictionary');check();
+  const web=request.webStartup===true;
+  const started=Date.now();
+  if(web&&request.action==='warmup')startupProgress('runtime');
+  const prepare=web&&(request.action==='warmup'||isAnalysis)&&await storage('has','dictionary');
+  const read=async()=>{
+   const [db,indexes]=await Promise.all([storage('get','dictionary'),web?readIndexes().catch(()=>null):null]);
+   return [db,indexes,Date.now()-started];
+  };
+  const [[saved,startupBytes,readMs]]=await Promise.all([read(),prepare?work({action:'prepare-runtime'}):null]);
+  check();
   if(!saved){
    if(request.action==='warmup')return {ready:false,skipped:true};
    if(request.action==='status'&&request.allowNoDictionary===true)return {...(request.maskDictionarySenses===true?MASKED_DICTIONARY_IDENTITY:NO_DICTIONARY_IDENTITY)};
@@ -61,9 +137,23 @@ async function dispatch(request,signal){
    if(isAnalysis)throw Error(missing+' 或开启实验性汉字词／外来语 LLM 补充选项并启用模型审核。');
   }
   if(request.progressId)reportProgress(request.progressId,{stage:'dictionary'});
-  const status=await work({action:'status',database:saved,progressId:request.progressId,maskDictionarySenses:request.maskDictionarySenses===true},saved?[saved]:[]);
+  const loaded=Date.now();
+  if(web&&request.action==='warmup')startupProgress(startupBytes?'restore':'stats');
+  const status=await work({action:'status',database:saved,startupBytes,progressId:request.progressId,maskDictionarySenses:request.maskDictionarySenses===true},[saved,startupBytes].filter(Boolean));
+  if(web&&saved&&status.ready){
+   if(!request.maskDictionarySenses&&!writes)publishIdentity(status);
+   savedIndexes=status.startupRestored===true;
+   lastStartup={readMs,parallelMs:loaded-started,statusMs:Date.now()-loaded,restored:savedIndexes};
+   if(!request.maskDictionarySenses)await rememberStatus(status).catch(()=>{});
+  }
   dictionaryAvailable=Boolean(saved&&status.ready);hydrated=true;
-  if(request.action==='status')return status;
+  if(request.action==='status'){
+   if(request.progressId&&lastStartup){
+    reportProgress(request.progressId,{stage:'startup-cache',...lastStartup});
+    lastStartup=null;
+   }
+   return status;
+  }
  }
  if(request.action==='warmup'&&!dictionaryAvailable)return {ready:false,skipped:true};
  if(request.action==='status'&&!dictionaryAvailable&&request.allowNoDictionary===true)return {...(request.maskDictionarySenses===true?MASKED_DICTIONARY_IDENTITY:NO_DICTIONARY_IDENTITY)};
@@ -73,11 +163,26 @@ async function dispatch(request,signal){
   throw Error(missing+' 无词典时必须开启实验性词源补全和模型审核。');
  }
  if(request.action==='import'){
-  preloaded=false;
+  preloaded=false;savedIndexes=false;lastStartup=null;
   const upload=await storage('get',request.upload);if(!upload)throw Error('Dictionary upload expired');
-  try{const result=await work({action:upload.kind==='db'?'import-db':'import',filename:upload.name,bytes:upload.bytes},[upload.bytes]);await storage('put','dictionary',result.database);hydrated=true;dictionaryAvailable=true;delete result.database;return result;}catch(error){resetWorker();throw error;}
+  try{
+   const result=await work({action:upload.kind==='db'?'import-db':'import',filename:upload.name,bytes:upload.bytes},[upload.bytes]);
+   await storage('put','dictionary',result.database);
+   hydrated=true;dictionaryAvailable=true;delete result.database;
+   return result;
+  }catch(error){resetWorker();throw error;}
  }
- try{const result=await work(request);if(request.action==='warmup')preloaded=true;return result;}catch(error){
+ try{
+  const before=Date.now();
+  if(request.webStartup&&request.action==='warmup')startupProgress(savedIndexes?'restore':'indexes');
+  const result=await work(request);
+  if(request.action==='warmup'){
+   preloaded=true;
+   if(lastStartup)lastStartup.warmupMs=Date.now()-before;
+  }
+  if(request.webStartup&&(isAnalysis||request.action==='warmup'))scheduleIndexes();
+  return result;
+ }catch(error){
   if(!['analyze','analyze-batch','warmup'].includes(request.action)||!String(error.message).includes('Dictionary database not found'))throw error;
   const saved=await storage('get','dictionary');check();resetWorker();if(!saved)throw Error(missing);
   const status=await work({action:'status',database:saved},[saved]);
@@ -99,17 +204,64 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(request.action==='cancel'){
   jobs.get(requestId)?.abort();reply({ok:true,result:{cancelled:true}});return;
  }
+ if(['prepare-runtime','save-startup'].includes(request.action)){
+  reply({ok:false,error:'Internal worker operation'});return;
+ }
  const controller=new AbortController();
+ controller.signal.addEventListener('abort',()=>waitingPages.delete(request.progressId),{once:true});
  if(requestId){if(jobs.has(requestId)){reply({ok:false,error:'Duplicate engine request ID'});return;}jobs.set(requestId,controller);}
  const queuedAt=Date.now();
- const next=queue.then(()=>{
+ const mutation=request.action==='import'||request.action==='clear';
+ if(mutation){
+  writes++;revision++;publishIdentity(null);clearTimeout(saveTimer);saveTimer=null;
+ }
+ busy++;
+ const fast=request.webStartup&&request.action==='status'&&!writes&&!request.maskDictionarySenses&&request.progressId;
+ const generation=revision;
+ const cached=fast?(liveIdentity?Promise.resolve(liveIdentity):readStatus().catch(()=>null)):null;
+ const ahead=queue;
+ const next=(async()=>{
+  if(cached){
+   const value=await cached;
+   if(controller.signal.aborted)throw abortError();
+   if(value&&generation===revision){
+    reportProgress(request.progressId,{stage:'startup-cache',identity:true,elapsedMs:Date.now()-queuedAt});
+    return value;
+   }
+  }
+  if(request.webStartup&&request.progressId){
+   waitingPages.add(request.progressId);
+   if(startupStep)reportProgress(request.progressId,{stage:'startup-step',step:startupStep});
+  }
+  let unblock;
+  try{
+   if(fast&&generation===revision){
+    const available=new Promise(resolve=>{unblock=resolve;identityWaiters.add(resolve);});
+    const value=liveIdentity||await Promise.race([available,ahead]);
+    if(controller.signal.aborted)throw abortError();
+    if(value&&generation===revision){
+     reportProgress(request.progressId,{stage:'startup-cache',identity:true,elapsedMs:Date.now()-queuedAt});
+     return value;
+    }
+   }
+   await ahead;
+  }finally{
+   if(unblock)identityWaiters.delete(unblock);
+   waitingPages.delete(request.progressId);
+  }
   if(controller.signal.aborted)throw abortError();
   const queueMs=Date.now()-queuedAt;
   if(request.progressId&&queueMs>=250)
    reportProgress(request.progressId,{stage:'engine-queue',action:request.action,queueMs});
-  return dispatch(request,controller.signal);
- });queue=next.catch(()=>{});
+  if(request.progressId&&lastStartup){
+   reportProgress(request.progressId,{stage:'startup-cache',...lastStartup});
+   lastStartup=null;
+  }
+  try{return await dispatch(request,controller.signal);}
+  finally{if(request.action==='warmup')startupProgress(null);}
+ })();
+ queue=Promise.allSettled([ahead,next]).then(()=>{});
  next.then(result=>reply({ok:true,result}),error=>reply({ok:false,error:String(error.message||error)})
- ).finally(()=>{if(requestId&&jobs.get(requestId)===controller)jobs.delete(requestId);}).catch(()=>{});
+ ).finally(()=>{busy--;if(mutation)writes--;if(requestId&&jobs.get(requestId)===controller)jobs.delete(requestId);}).catch(()=>{});
  return true;
 });

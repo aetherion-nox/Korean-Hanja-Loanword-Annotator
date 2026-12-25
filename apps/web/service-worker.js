@@ -4,7 +4,7 @@ import {APPEARANCE_KEY,normalizeAnnotationAppearance} from './annotation-appeara
 import {menuAction} from './context-menu-state.js';
 import {callBrowserEngine,copyTextToClipboard} from './browser-engine-host.js';
 import {configureBrowserEngineHost} from './browser-engine.js';
-configureBrowserEngineHost(callBrowserEngine);
+configureBrowserEngineHost(request=>callBrowserEngine({...request,webStartup:true}));
 import './api-profiles.js';
 import './model-catalog.js';
 import './provider-registry.js';

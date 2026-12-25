@@ -143,7 +143,13 @@ class Engine:
                 await asyncio.to_thread(validate_database,self.db_path.resolve())
                 self.dictionary=DictionaryService(str(self.db_path.resolve()))
                 self.lookup_fn=self.dictionary.batch_lookup_candidates
-                self.disambiguation.set_collocations(await self.dictionary.load_collocations())
+                if getattr(self, 'startup_maps', None) is not None:
+                    pairs, aliases, phrases = self.startup_maps
+                    self.dictionary._edge_alias_index = aliases
+                    self.dictionary._phrase_index = phrases
+                    self.disambiguation.set_collocations(pairs)
+                else:
+                    self.disambiguation.set_collocations(await self.dictionary.load_collocations())
                 import sqlite3
                 with sqlite3.connect(self.db_path.resolve().as_uri()+'?mode=ro',uri=True) as db:
                     db.row_factory=sqlite3.Row

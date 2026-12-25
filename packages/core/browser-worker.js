@@ -30,7 +30,44 @@ async function initialize(){
   await python.runPythonAsync("import sys\nsys.path.insert(0, '/project/browser-support')\nimport browser_bridge\nfrom js import kiwiTokens,kraProgressFromPython\nbrowser_bridge.configure(kiwiTokens, '/project', '/data/hanja_dict.db', kraProgressFromPython)");
  })().catch(error=>{initialization=null;throw error;});return initialization;
 }
+// A worker owns the transferred buffers. MEMFS may keep them without a
+// second dictionary-sized allocation. Only use this for a consumed transfer.
+const snapshotPath='/data/startup-v1.bin';
+let snapshotReady=false;
+function mountSnapshot(bytes){
+ if(!bytes)return;
+ python.FS.writeFile(snapshotPath,new Uint8Array(bytes),{canOwn:true});
+ python.runPython("browser_bridge.set_startup('/data/startup-v1.bin')");
+}
+function takeSnapshot(){
+ if(snapshotReady)return {};
+ const state=python.runPython('browser_bridge.export_slice()');
+ if(state==='more')return {more:true};
+ try{
+  if(state!=='ready')return {};
+  const bytes=python.FS.readFile(snapshotPath).buffer;
+  snapshotReady=true;
+  return {database:bytes};
+ }finally{
+  if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
+ }
+}
+
 async function dispatch(request,progress=()=>{}){
+ if(request.action==='save-startup'){
+  try{return takeSnapshot();}catch{
+   if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
+   return {failed:true};
+  }
+ }
+ if(request.action==='import'||request.action==='import-db'){
+  snapshotReady=false;
+  if(python?.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
+ }
+ if(request.action==='prepare-runtime'){
+  await Promise.all([initialize(),initializeKiwi()]);
+  return {ready:true};
+ }
  if(request.action==='analyze-no-dictionary'||request.action==='analyze-batch-no-dictionary'){
   if(!kiwiInitialization)progress({stage:'tokenizer'});
   await initializeKiwi();progress({stage:'analysis'});
@@ -46,8 +83,12 @@ async function dispatch(request,progress=()=>{}){
  if(!initialization)progress({stage:'dictionary'});
  await initialize();
  if(['analyze','analyze-batch','warmup'].includes(request.action)){if(!kiwiInitialization)progress({stage:'tokenizer'});await initializeKiwi();if(request.action==='analyze'||request.action==='analyze-batch')progress({stage:'analysis'});}
- if(request.database&&!python.FS.analyzePath('/data/hanja_dict.db').exists){python.FS.writeFile('/data/hanja_dict.db',new Uint8Array(request.database));}
- let payload={...request};delete payload.database;
+ if(request.database&&!python.FS.analyzePath('/data/hanja_dict.db').exists){python.FS.writeFile('/data/hanja_dict.db',new Uint8Array(request.database),{canOwn:true});
+  if(request.startupBytes){
+   try{mountSnapshot(request.startupBytes);}catch{python.runPython('browser_bridge.set_startup()');}
+  }
+ }
+ let payload={...request};delete payload.database;delete payload.startupBytes;
  let maskedAnalyses=null;
  if((request.action==='analyze'||request.action==='analyze-batch')&&request.modes?.maskDictionarySenses===true){
   const texts=request.action==='analyze'?[request.text]:request.texts;
@@ -74,7 +115,12 @@ async function dispatch(request,progress=()=>{}){
   return request.action==='analyze'?analyses[0]:analyses;
  }
  if(request.action==='status'){
-  if(request.maskDictionarySenses===true&&result.ready)return {...maskedDictionaryIdentity(result.dictionary_fingerprint),dictionary_loaded:true};
+  if(request.startupBytes){
+   snapshotReady=python.runPython('browser_bridge._startup_maps is not None');
+   if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
+   result.startupRestored=snapshotReady;
+  }
+  if(request.maskDictionarySenses===true&&result.ready)return {...maskedDictionaryIdentity(result.dictionary_fingerprint),dictionary_loaded:true,startupRestored:result.startupRestored};
   result.dictionary_loaded=result.ready;
  }
  return result;
