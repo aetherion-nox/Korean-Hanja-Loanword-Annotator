@@ -1,0 +1,34 @@
+name: Retire superseded December releases
+on:
+  push:
+    branches: [maintenance/retire-superseded-20261225]
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.event.created && startsWith(github.event.head_commit.message, 'Retire superseded December releases')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check release identities and retire the specified releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > releases.json
+          for tag in web-v2.0.7-stable web-v2.0.16 epub-v2.0.1 srt-v2.0.1; do
+            jq -e --arg tag "$tag" 'any(.[]; .tag_name==$tag and .draft==false and .prerelease==($tag=="web-v2.0.16") and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          done
+          jq -e 'any(.[]; .id==497365780 and .tag_name=="web-v2.0.15" and ([.assets[].id]|sort)==[940840879,940840881,940840884])' releases.json
+          jq -e 'any(.[]; .id==494294452 and .tag_name=="web-v2.0.6-stable" and ([.assets[].id]|sort)==[926946297,926946301,926946304])' releases.json
+          jq -e 'any(.[]; .id==482809549 and .tag_name=="web-v2.0.5" and ([.assets[].id]|sort)==[883819800,883819803])' releases.json
+          jq -e 'any(.[]; .id==467574432 and .tag_name=="epub-v2.0.0" and ([.assets[].id]|sort)==[826678027])' releases.json
+          jq -e 'any(.[]; .id==467574410 and .tag_name=="srt-v2.0.0" and ([.assets[].id]|sort)==[826677909])' releases.json
+          jq -e 'any(.[]; .id==489002096 and .tag_name=="model-hymt2-1.8b-1.25bit-v1" and ([.assets[].id]|sort)==[905560509,905560515,905560516])' releases.json
+          gh api --method PATCH "$api/497365780" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/494294452" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/482809549" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/467574432" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/467574410" -F draft=true --jq '.draft' | grep -x true
+          gh api --method DELETE "$api/489002096"
+          gh api "$api?per_page=100" --jq '.[] | select(.draft==false) | .tag_name'
