@@ -1,6 +1,6 @@
 {
   "name": "korean-srt-annotator",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "scripts": {
     "test": "PYTHONPATH=python/browser-support python3 tests/test_headword_aliases.py && PYTHONPATH=python/browser-support python3 tests/test_dictionary_names.py && PYTHONPATH=python/browser-support python3 tests/test_smart_segmentation_context.py && node --test tests/srt*.test.mjs tests/v1.2.3-pooled-output-protocol.test.mjs tests/hunyuan-stream-audit.test.mjs tests/smart-stream-preview.test.mjs tests/feature-settings-persistence.test.mjs",

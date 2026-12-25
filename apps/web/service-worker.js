@@ -10,7 +10,6 @@ import './model-catalog.js';
 import './provider-registry.js';
 import './provider-directory.js';
 import './provider-config.js';
-import {webSettings,wsdConfig,wsdRequest,wsdOutput} from './wsd/review.js';
 import {engineConfig,engineStatus,analyzeLocal,analyzeLocalBatch} from './local-engine.js';
 import {reviewTargets} from './choice-review.js';
 import {requestLogger} from './request-log.js';
@@ -481,8 +480,8 @@ chrome.webNavigation?.onCommitted?.addListener(details=>{
 // configuration cannot be read. No API key is sent to the page.
 async function wholePageAnalysisStamp(){
  try{
-  const config=await webEngineConfig();
-  const api=config.enableModelReview&&!config.manualModelReview&&!config.wsd?await getApiConfig():null;
+  const config=await engineConfig();
+  const api=config.enableModelReview&&!config.manualModelReview?await getApiConfig():null;
   const safeApi=api?{
    endpoint:api.endpoint,model:api.model,provider:api.provider,
    minConfidence:api.minConfidence,disableThinking:api.disableThinking,
@@ -685,10 +684,6 @@ async function handleUndoContextMenu(info, tab) {
 
 
 
-async function webEngineConfig(){
- const [config,state]=await Promise.all([engineConfig(),chrome.storage.local.get('hanjaWsdBackend')]);
- return webSettings(config,state.hanjaWsdBackend);
-}
 async function getApiConfig() {
   await migrateLegacyApiKeyStorage();
   const { PROFILE_STORAGE_KEY, ACTIVE_PROFILE_KEY, SESSION_KEYS_KEY, normalizeProfiles } = globalThis.KRA_API_PROFILES;
@@ -758,11 +753,11 @@ async function getApiConfig() {
 
 
 
-async function checkReady(){const config=await webEngineConfig();
+async function checkReady(){const config=await engineConfig();
  const personalDictionary=await getPersonalDictionary();
  const allowNoDictionary=personalDictionary.entries.length>0||config.enableModelReview&&(config.experimentalHanja||config.experimentalLoanword);
  const status=await engineStatus(undefined,undefined,{allowNoDictionary,maskDictionarySenses:config.maskDictionarySenses});
- if(config.enableModelReview&&!config.manualModelReview&&!config.wsd)await getApiConfig();
+ if(config.enableModelReview&&!config.manualModelReview)await getApiConfig();
  return {mode:'local',enableModelReview:config.enableModelReview,manualModelReview:config.manualModelReview,...status};
 }
 async function clearAnnotationCache(){
@@ -800,7 +795,7 @@ async function loadCache(){
  await cacheLoadPromise;
 }
 async function runModern(message,post,signal,manualSession,waitForUnfinishedReview=null){
- await loadCache();const config=await webEngineConfig();
+ await loadCache();const config=await engineConfig();
  const {uiSettings:cacheSettings={}}=await chrome.storage.local.get('uiSettings');
  const counts=cacheCounts(cache);
  const cacheDiagnostic=(message,detail,level='info')=>post({type:'DIAGNOSTIC',operationId:operationIdForCache,diagnostic:{stage:'cache',level,message,detail:JSON.stringify(detail)}});
@@ -809,14 +804,8 @@ async function runModern(message,post,signal,manualSession,waitForUnfinishedRevi
  cacheDiagnostic('任务开始前缓存：本地 '+counts.local+' 条、模型 '+counts.model+' 条；退出浏览器后'+(cacheSettings.clearCacheOnExit===true?'清除':'保留')+'缓存。启动记录：'+loadReason+'。'+(message.forceRegenerate?'本次强制忽略缓存。':''),{...cacheLoadReport,current:counts});
  if(config.manualModelReview&&!manualSession)throw Error('手动聊天审核需要网页输入框，请从网页标注入口启动。');
  const reviewConfiguration=async manual=>({...((manual)?{provider:'manual',model:'manual-chat',endpoint:'manual://chat',manualReview:true,request:manualSession.request}:await getApiConfig()),batchContextTier:config.batchContextTier,manualOutputTokenLimit:config.manualOutputTokenLimit,apiOutputTokenLimit:config.apiOutputTokenLimit,matchManualOutputBudget:config.matchManualOutputBudget,reviewPosFilter:config.reviewPosFilter,retryInvalidDictionaryChoices:config.retryInvalidDictionaryChoices,discardInvalidReviewResults:config.discardInvalidReviewResults,experimentalHanja:config.experimentalHanja,experimentalLoanword:config.experimentalLoanword,hanjaReadingCheck:config.hanjaReadingCheck,smartSegmentation:config.smartSegmentation});
- if(config.wsd){
-  message=wsdRequest(message);
-  post=wsdOutput(post,config,message);
-  cacheDiagnostic('Hanja-WSD 审核词典汉字词、外来语及混合词候选；单个或多个候选均可复核，判断不确定时保留原文。',{backend:config.wsd,reviewLocalConversions:config.reviewLocalConversions,reviewAll:!!(message.reviewAll||config.reviewAllCandidates)});
- }
- const modelConfig=()=>config.wsd?wsdConfig({...config,modes:message.modes}):reviewConfiguration(config.manualModelReview===true);
- // In built-in mode a failed local worker must never expose or invoke a cloud/manual fallback.
- const continuationModelConfig=config.wsd?null:mode=>reviewConfiguration(mode==='manual');
+ const modelConfig=()=>reviewConfiguration(config.manualModelReview===true);
+ const continuationModelConfig=mode=>reviewConfiguration(mode==='manual');
   const personalDictionary=await getPersonalDictionary();
   const allowNoDictionary=personalDictionary.entries.length>0||config.enableModelReview&&(
    config.experimentalHanja===true&&message.modes?.hanja===true||

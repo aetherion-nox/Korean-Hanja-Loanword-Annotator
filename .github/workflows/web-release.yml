@@ -1,7 +1,7 @@
-name: Web stable 2.0.6
+name: Stable Web 2.0.7, EPUB and SRT 2.0.1
 on:
   push:
-    branches: [release/web-v2.0.6-stable]
+    branches: [release/web-v2.0.7-stable]
 permissions:
   contents: read
 concurrency:
@@ -9,10 +9,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [web, epub, srt]
     uses: ./.github/workflows/product.yml
     with:
-      product: web
+      product: ${{ matrix.product }}
   publish:
+    if: startsWith(github.event.head_commit.message, 'Publish stable 2.0.7')
     needs: test
     runs-on: ubuntu-24.04
     permissions:
@@ -24,19 +29,34 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Build and verify the Web release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Publish new versions and verify downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=web-v2.0.6-stable
-          test "$(jq -r .web versions.json)" = 2.0.6
-          python3 scripts/release_inputs.py web "$RUNNER_TEMP/runtime.zip"
-          python3 scripts/build.py web --runtime "$RUNNER_TEMP/runtime.zip"
-          python3 scripts/release_inputs.py hanja dist/hanja_dict.zip
-          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
-          ! gh release view "$tag" >/dev/null 2>&1 || exit 1
-          test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title 'Web v2.0.6 · 整页标注启动加速' --notes-file docs/release-notes-2.0.6.md --latest
-          gh release download "$tag" --dir "$RUNNER_TEMP/verify"
-          (cd "$RUNNER_TEMP/verify" && sha256sum -c "$GITHUB_WORKSPACE/dist/SHA256SUMS.txt")
+          for product in epub srt web; do
+            version=$(jq -r ".$product" versions.json)
+            tag="$product-v$version"
+            latest=false
+            if [[ "$product" == web ]]; then
+              tag="$tag-stable"
+              latest=true
+            fi
+            if gh release view "$tag" >/dev/null 2>&1; then exit 1; fi
+            test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
+            python3 scripts/release_inputs.py "$product" "$RUNNER_TEMP/$product.zip"
+            python3 scripts/build.py "$product" --runtime "$RUNNER_TEMP/$product.zip"
+            if [[ "$product" == web ]]; then
+              unzip -Z1 dist/Korean-Web-*.zip > "$RUNNER_TEMP/members"
+              if grep -Ei '/wsd/|\.onnx$|\.gguf$|/weights.bin$|/words.i8$' "$RUNNER_TEMP/members"; then exit 1; fi
+              python3 scripts/release_inputs.py hanja dist/hanja_dict.zip
+            fi
+            (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest="$latest" --title "${product^^} v$version · 混合词源对齐" --notes-file "docs/$tag.md"
+            mv dist "$RUNNER_TEMP/$tag"
+            gh release download "$tag" --dir "$RUNNER_TEMP/check-$tag"
+            diff -qr "$RUNNER_TEMP/$tag" "$RUNNER_TEMP/check-$tag"
+          done

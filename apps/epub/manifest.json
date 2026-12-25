@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Korean Annotator: Hanja & Loanwords (EPUB)",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Annotate DRM-free Korean EPUBs using dictionary-based Hanja and loanword analysis, with resumable manual/API review and export a valid EPUB.",
   "permissions": [
     "activeTab",
