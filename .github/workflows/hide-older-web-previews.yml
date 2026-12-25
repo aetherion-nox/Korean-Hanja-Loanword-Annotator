@@ -1,0 +1,25 @@
+name: Hide older Web previews
+on:
+  push:
+    branches: [maintenance/hide-older-web-previews-20261226]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.event.created && startsWith(github.event.head_commit.message, 'Hide older Web previews')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Archive specified releases without deleting assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > releases.json
+          jq -e 'any(.[]; .id==497324056 and .tag_name=="web-v2.0.14" and .prerelease==true and ([.assets[].id]|sort)==[940627765,940627766,940627774])' releases.json
+          jq -e 'any(.[]; .id==497139153 and .tag_name=="web-v2.0.12" and .prerelease==true and ([.assets[].id]|sort)==[939649081,939649083,939649085])' releases.json
+          jq -e 'any(.[]; .id==495898501 and .tag_name=="web-v2.0.11" and .prerelease==true and ([.assets[].id]|sort)==[933598554,933598555,933598560])' releases.json
+          gh api --method PATCH "$api/497324056" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497139153" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/495898501" -F draft=true --jq '.draft' | grep -x true
+          gh api "$api?per_page=100" --jq '.[] | select(.draft==false) | .tag_name'
