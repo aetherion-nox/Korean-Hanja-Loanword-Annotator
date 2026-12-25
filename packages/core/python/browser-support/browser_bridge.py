@@ -110,6 +110,72 @@ def _write_map(stream, mapping):
     return len(mapping), offsets
 
 
+def build_query_db(source, output):
+    """One-time derivative for the Web analyser. Keep the original import intact."""
+    import sqlite3
+    from contextlib import closing
+    from app.schema import SCHEMA_SQL
+    from app.database import validate_database
+    source, output = Path(source).resolve(), Path(output).resolve()
+    if source == output or output.exists():
+        raise ValueError("Expected a new output path")
+    # Never copy or run schema SQL from a user's DB. The analyser uses the
+    # candidate rows, metadata, entries and definitions. Examples, translations
+    # and the original JSON export remain available in the canonical database.
+    with closing(sqlite3.connect(output, uri=True)) as db:
+        db.executescript(SCHEMA_SQL)
+        db.execute("PRAGMA journal_mode=OFF")
+        db.execute("PRAGMA synchronous=OFF")
+        db.execute("PRAGMA temp_store=MEMORY")
+        db.execute("PRAGMA cache_size=-8192")
+        db.execute("ATTACH DATABASE ? AS original", (source.as_uri()+'?mode=ro',))
+        db.execute("PRAGMA trusted_schema=OFF")
+        page_size = db.execute("PRAGMA main.page_size").fetchone()[0]
+        limit = source.stat().st_size * 85 // 100
+        for name in ('idx_entries_target_code','idx_entries_pos','idx_entries_origin'):
+            db.execute('DROP INDEX IF EXISTS '+name)
+        with db:
+            for table in ('import_metadata','entries','senses','conversion_candidates'):
+                fields = [row[1] for row in db.execute('PRAGMA main.table_info('+table+')')]
+                projection = ','.join("''" if field == 'raw_json' else 'src.'+field for field in fields)
+                # Move the cursor by row id, not OFFSET. Yield regularly so
+                # in-place migration can share the worker with foreground work.
+                last = None
+                while True:
+                    where = '' if last is None else 'WHERE src.id > ?'
+                    args = () if last is None else (last,)
+                    changed = db.execute(f'INSERT INTO main.{table} SELECT {projection} '
+                                         f'FROM original.{table} AS src {where} ORDER BY src.id LIMIT 2048', args)
+                    # Stop growing a second in-memory DB when the saving is too small.
+                    if db.execute("PRAGMA main.page_count").fetchone()[0] * page_size >= limit:
+                        return -1
+                    if changed.rowcount < 2048:
+                        break
+                    last = db.execute(f'SELECT max(id) FROM main.{table}').fetchone()[0]
+                    yield
+        db.execute('DETACH DATABASE original')
+    validate_database(output)
+    return output.stat().st_size
+
+
+_query_export = None
+
+
+def query_slice():
+    global _query_export
+    if _query_export is None:
+        _query_export = build_query_db(DB_PATH, '/data/annotation-query.db')
+    try:
+        next(_query_export)
+        return 0
+    except StopIteration as done:
+        _query_export = None
+        return done.value
+    except Exception:
+        _query_export = None
+        raise
+
+
 def export_startup(path):
     if not _engine or not _engine.dictionary or not _engine._ready:
         return False
@@ -187,7 +253,11 @@ def _restore_startup(fingerprint, metadata):
 
 
 def set_startup(path=None):
-    global _startup_file, _startup_maps, _exporter
+    global _startup_file, _startup_maps, _exporter, _query_export
+    if _query_export is not None:
+        _query_export.close()
+        _query_export = None
+        Path('/data/annotation-query.db').unlink(missing_ok=True)
     if _exporter is not None:
         _exporter.close()
         _exporter = None

@@ -3,6 +3,8 @@ import {KiwiBuilder,Match} from './runtime/kiwi/index.js';
 import {analyzeWithoutDictionary,applyMaskedNativeProtection,maskedDictionaryIdentity} from './no-dictionary-analysis.js';
 let initialization,python,kiwi,kiwiInitialization;
 let currentRequestProgress=null;
+let tokenizerWorker=null,pythonSeed='off';
+const webRuntime=self.name==='kra-web-engine'?import('./web-runtime.js').catch(()=>null):null;
 globalThis.kraProgressFromPython=payload=>{
  // The Python bridge passes JSON strings, never PyProxy objects across messages.
  if(!currentRequestProgress)return;
@@ -12,18 +14,29 @@ globalThis.kraProgressFromPython=payload=>{
 async function initializeKiwi(){
  if(kiwiInitialization)return kiwiInitialization;
  kiwiInitialization=(async()=>{
+  const runtime=await webRuntime;
+  if(runtime&&typeof Worker==='function'){
+   try{tokenizerWorker=await runtime.createTokenizer();return;}
+   catch{/* Some mobile browsers disallow workers inside extension workers. */}
+  }
+  await loadLocalKiwi();
+ })().catch(error=>{kiwiInitialization=null;throw error;});return kiwiInitialization;
+}
+async function loadLocalKiwi(){
   const assets=await (await fetch(new URL('./runtime/assets.json',import.meta.url))).json();
   const builder=await KiwiBuilder.create(new URL('./runtime/kiwi/kiwi-wasm.wasm',import.meta.url).href);
   if(builder.version()!==assets.kiwi_version)throw Error(`Kiwi version mismatch: ${builder.version()}`);
   const models=Object.fromEntries(assets.model_files.map(name=>[name,new URL('./runtime/models/'+name,import.meta.url).href]));
   kiwi=await builder.build({modelFiles:models,modelType:'cong',integrateAllomorph:true,loadDefaultDict:true,loadTypoDict:true,loadMultiDict:true});
- })().catch(error=>{kiwiInitialization=null;throw error;});return kiwiInitialization;
 }
 async function initialize(){
  if(initialization)return initialization;
  initialization=(async()=>{
   globalThis.kiwiTokens=text=>{if(!kiwi)throw Error('Tokenizer not initialized');return JSON.stringify(kiwi.tokenize(text,Match.all));};
-  python=await loadPyodide({indexURL:new URL('./runtime/pyodide/',import.meta.url).href});await python.loadPackage('sqlite3');
+  const options={indexURL:new URL('./runtime/pyodide/',import.meta.url).href};
+  const runtime=await webRuntime;
+  python=runtime?await runtime.loadWebPython(loadPyodide,options,state=>{pythonSeed=state;}):await loadPyodide(options);
+  await python.loadPackage('sqlite3');
   const sources=await (await fetch(new URL('./runtime/python-sources.json',import.meta.url))).json();
   for(const [path,source]of Object.entries(sources)){python.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));python.FS.writeFile(path,source);}
   python.FS.mkdirTree('/data');
@@ -54,6 +67,44 @@ function takeSnapshot(){
 }
 
 async function dispatch(request,progress=()=>{}){
+ if(self.name==='kra-web-tokenizer'){
+  if(request.action==='kiwi-init'){await initializeKiwi();return true;}
+  if(request.action==='kiwi-batch')return request.texts.map(text=>kiwi.tokenize(text,Match.all));
+  throw Error('Unexpected tokenizer request');
+ }
+ const action=request.action;
+ const single=action==='analyze'||action==='analyze-no-dictionary';
+ const batch=action==='analyze-batch'||action==='analyze-batch-no-dictionary';
+ if(webRuntime&&(single||batch)){
+  const texts=single?[request.text]:request.texts;
+  if(!Array.isArray(texts)||!texts.length||texts.length>12||texts.some(t=>typeof t!=='string'||t.length>40000)||texts.reduce((n,t)=>n+t.length,0)>96000)throw Error('Invalid token batch');
+  if(!kiwiInitialization)progress({stage:'tokenizer'});
+  await initializeKiwi();
+  if(tokenizerWorker){
+   try{kiwi=await tokenizerWorker.batch(texts);}
+   catch{
+    tokenizerWorker.close();tokenizerWorker=null;
+    kiwiInitialization=loadLocalKiwi().catch(error=>{kiwiInitialization=null;throw error;});
+    await kiwiInitialization;
+   }
+  }
+ }
+ try{return await runRequest(request,progress);}
+ finally{if(tokenizerWorker)kiwi=null;}
+}
+async function runRequest(request,progress){
+ if(request.action==='build-query-db'){
+  const path='/data/annotation-query.db';
+  let more=false;
+  try{
+   const size=python.runPython('browser_bridge.query_slice()');
+   if(!size){more=true;return {more};}
+   if(size<0)return {skip:true};
+   return {database:python.FS.readFile(path).buffer};
+  }finally{
+   if(!more&&python.FS.analyzePath(path).exists)python.FS.unlink(path);
+  }
+ }
  if(request.action==='save-startup'){
   try{return takeSnapshot();}catch{
    if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
@@ -65,8 +116,12 @@ async function dispatch(request,progress=()=>{}){
   if(python?.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
  }
  if(request.action==='prepare-runtime'){
-  await Promise.all([initialize(),initializeKiwi()]);
-  return {ready:true};
+  const start=Date.now();
+  const [pythonMs,kiwiMs]=await Promise.all([
+   initialize().then(()=>Date.now()-start),
+   initializeKiwi().then(()=>Date.now()-start)
+  ]);
+  return {ready:true,pythonMs,kiwiMs,pythonSeed,kiwiWorker:Boolean(tokenizerWorker)};
  }
  if(request.action==='analyze-no-dictionary'||request.action==='analyze-batch-no-dictionary'){
   if(!kiwiInitialization)progress({stage:'tokenizer'});
@@ -99,8 +154,8 @@ async function dispatch(request,progress=()=>{}){
   });
   payload={action:'masked-native-check',targets:maskedAnalyses.map(a=>a.targets.map(t=>({start:t.start,end:t.end,surface:t.surface,morphology:t.morphology}))),modes:request.modes};
  }
- if(request.action==='import-db'){python.FS.writeFile('/data/candidate.db',new Uint8Array(request.bytes));payload={action:'import-db',path:'/data/candidate.db'};}
- if(request.action==='import'){python.FS.writeFile('/data/dictionary.zip',new Uint8Array(request.bytes));payload={action:'import',zip_path:'/data/dictionary.zip'};}
+ if(request.action==='import-db'){python.FS.writeFile('/data/candidate.db',new Uint8Array(request.bytes),{canOwn:true});payload={action:'import-db',path:'/data/candidate.db'};}
+ if(request.action==='import'){python.FS.writeFile('/data/dictionary.zip',new Uint8Array(request.bytes),{canOwn:true});payload={action:'import',zip_path:'/data/dictionary.zip'};}
  python.globals.set('browser_payload',JSON.stringify(payload));let result;
  currentRequestProgress=progress;
  try{result=JSON.parse(await python.runPythonAsync('await browser_bridge.request(browser_payload)'));}
@@ -120,6 +175,7 @@ async function dispatch(request,progress=()=>{}){
    if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);
    result.startupRestored=snapshotReady;
   }
+  if(request.queryOnly&&!snapshotReady)throw Error('Query database requires matching import statistics and indexes');
   if(request.maskDictionarySenses===true&&result.ready)return {...maskedDictionaryIdentity(result.dictionary_fingerprint),dictionary_loaded:true,startupRestored:result.startupRestored};
   result.dictionary_loaded=result.ready;
  }
