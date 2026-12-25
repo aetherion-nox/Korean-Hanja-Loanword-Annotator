@@ -68,3 +68,22 @@ export async function createTokenizer(){
   close(){worker.terminate();}
  };
 }
+
+// Keep each transaction small. A part is usable only with this dictionary,
+// these analysis rules and a verified digest. Storage errors never abort analysis.
+export async function phraseCheckpoint(offset,identity,data){
+ const key='phrase-v1/'+offset;
+ if(data==null){
+  const entry=await storage('get',key);
+  if(entry?.identity===identity&&entry.bytes instanceof Uint8Array&&
+     await checksum(entry.bytes)===entry.digest)return entry.bytes;
+  return null;
+ }
+ const bytes=new Uint8Array(data);
+ const record={identity,bytes,digest:await checksum(bytes)};
+ try{await storage('put',key,record);}
+ catch(error){
+  if(error?.name==='QuotaExceededError')throw error;
+  await storage('put',key,record);
+ }
+}

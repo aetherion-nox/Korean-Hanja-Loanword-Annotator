@@ -24,12 +24,16 @@ async function run(mode){
     await storage('put','web-python-seed',record);
    }
    const w=new Worker('./browser-worker.js',{type:'module',name:mode==='reference'?'':'kra-web-engine'});
-   let next=0;
+   let next=0,checkpoint;
    const call=(action,args={},transfer=[])=>new Promise((resolve,reject)=>{
     const id=++next;
     const timeout=setTimeout(()=>reject(Error('worker timeout '+action)),120000);
     w.onmessage=({data})=>{
-     if(data.id!==id||data.progress)return;
+     if(data.id!==id)return;
+     if(data.progress){
+      if(data.progress.index==='phrase'&&data.progress.event==='checkpoint')checkpoint=data.progress;
+      return;
+     }
      clearTimeout(timeout);
      if(!data.ok)reject(Error(data.error));else resolve(data.result);
     };
@@ -47,13 +51,16 @@ async function run(mode){
     const masked=await call('analyze-batch',{texts,modes:{...modes,maskDictionarySenses:true,allowNoDictionary:true,experimentalHanja:true}});
     const standalone=await call('analyze-no-dictionary',{text:texts[1],modes:{...modes,allowNoDictionary:true,experimentalHanja:true}});
     for(const item of [...normal,...masked,standalone])if(item.stats)delete item.stats.timings_ms;
-    return {runtime,ready:status.ready,results:{normal,masked,standalone}};
+    return {runtime,checkpoint,ready:status.ready,results:{normal,masked,standalone}};
    }finally{w.terminate();}
   },mode);
-  console.log(mode,result.runtime);
+  console.log(mode,result.runtime,result.checkpoint);
   assert.ok(result.ready);
   if(mode!=='reference'){
    assert.equal(result.runtime.kiwiWorker,true);
+   assert.ok(result.checkpoint?.total>0);
+   assert.equal(result.checkpoint.processed,result.checkpoint.total);
+   assert.equal(result.checkpoint.reused,mode==='first'?0:result.checkpoint.total);
    assert.equal(result.runtime.pythonSeed,mode==='restart'?'restored':'created');
   }
   return result.results;

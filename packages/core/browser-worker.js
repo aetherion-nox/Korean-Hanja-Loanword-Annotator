@@ -41,6 +41,8 @@ async function initialize(){
   for(const [path,source]of Object.entries(sources)){python.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));python.FS.writeFile(path,source);}
   python.FS.mkdirTree('/data');
   await python.runPythonAsync("import sys\nsys.path.insert(0, '/project/browser-support')\nimport browser_bridge\nfrom js import kiwiTokens,kraProgressFromPython\nbrowser_bridge.configure(kiwiTokens, '/project', '/data/hanja_dict.db', kraProgressFromPython)");
+  if(runtime?.phraseCheckpoint)python.globals.set('phrase_cache_callback',runtime.phraseCheckpoint);
+  if(runtime?.phraseCheckpoint)python.runPython('browser_bridge._phrase_cache = phrase_cache_callback');
  })().catch(error=>{initialization=null;throw error;});return initialization;
 }
 // A worker owns the transferred buffers. MEMFS may keep them without a
@@ -59,7 +61,7 @@ function takeSnapshot(){
  try{
   if(state!=='ready')return {};
   const bytes=python.FS.readFile(snapshotPath).buffer;
-  snapshotReady=true;
+  // Only the host can mark a newly exported snapshot durable.
   return {database:bytes};
  }finally{
   if(python.FS.analyzePath(snapshotPath).exists)python.FS.unlink(snapshotPath);

@@ -24,8 +24,8 @@ function startupProgress(step){
 }
 // The cache key tracks the dictionary format and rules, not UI releases.
 // The Python loader also checks ENGINE_VERSION and the imported fingerprint.
-const FORMAT='analysis-v1', QUERY_KEY='web-query-db-v1', STATE_KEY='web-query-state-v1';
-const compatible=item=>item?.version===FORMAT||item?.version==='v1/2.0.12'||item?.version==='v1/2.0.13';
+const FORMAT='analysis-v2', QUERY_KEY='web-query-db-v1', STATE_KEY='web-query-state-v1';
+const compatible=item=>item?.version===FORMAT||item?.version==='analysis-v1'||item?.version==='v1/2.0.12'||item?.version==='v1/2.0.13';
 const isWeb=request=>request.webStartup===true||chrome.runtime.getManifest?.().name?.endsWith('(Web)')===true;
 const MIN_DB_SIZE=64*1024*1024;
 let queryPending=false;
@@ -38,7 +38,7 @@ async function removeOldMirror(){
 }
 async function readQuery(){
  const entry=await storage('get',QUERY_KEY);
- if(entry?.version===FORMAT&&entry.bytes instanceof ArrayBuffer&&
+ if(compatible(entry)&&entry.bytes instanceof ArrayBuffer&&
     entry.digest===await digest(entry.bytes))return entry.bytes;
 }
 async function readDatabase(web,originalOnly=false){
@@ -62,12 +62,12 @@ async function saveQuerySlice(work){
  }else await storage('put',STATE_KEY,'skip');
  return false;
 }
-async function prepareImport(work,identity){
+async function prepareImport(work,identity,progressId){
  // Import already validated the schema and counted the rows.
  const {imported,log,...status}=identity;
  if(status.ready&&status.dictionary_fingerprint)
   await rememberStatus({...status,dictionary_loaded:true}).catch(()=>{});
- await work({action:'warmup'});
+ await work({action:'warmup',progressId});
  preloaded=true;
  while(!savedIndexes){
   const part=await work({action:'save-startup'});
@@ -101,7 +101,12 @@ async function rememberStatus(status){
  await storage('put',STATUS_KEY,{version:FORMAT,value,digest:checksum});
 }
 async function storeIndexes(bytes){
- await storage('put',INDEX_KEY,{version:FORMAT,digest:await digest(bytes),bytes});
+ const record={version:FORMAT,digest:await digest(bytes),bytes};
+ try{await storage('put',INDEX_KEY,record);}
+ catch(error){
+  if(error?.name==='QuotaExceededError')throw error;
+  await storage('put',INDEX_KEY,record);
+ }
 }
 async function readIndexes(){
  const item=await storage('get',INDEX_KEY);
@@ -153,6 +158,9 @@ function getWorker(){
  worker.onmessage=({data})=>{if(worker!==instance)return;const pair=pending.get(data.id);if(!pair)return;if(data.progress){
  if(startupStep&&data.progress.stage==='index-warmup'&&data.progress.event==='start'){
   startupProgress(data.progress.index);
+ }
+ if(data.progress.stage==='index-warmup'&&data.progress.event==='checkpoint'){
+  for(const id of waitingPages)reportProgress(id,data.progress);
  }
  pair.touch(data.progress);if(pair.progressId)reportProgress(pair.progressId,data.progress);return;}if(data.ok)pair.resolve(data.result);else pair.reject(Error(data.error));};
  worker.onerror=event=>{if(worker===instance)resetWorker(Error('KRA_ENGINE_STALLED: '+(event.message||'Browser worker failed')));};
@@ -249,7 +257,7 @@ async function dispatch(request,signal){
    hydrated=true;dictionaryAvailable=true;delete result.database;
    if(isWeb(request)){
     await removeOldMirror();
-    try{result.startupPrepared=await prepareImport(work,result);}
+    try{result.startupPrepared=await prepareImport(work,result,request.progressId);}
     catch{
      // The original import has committed. A derivative must never invalidate it.
      result.startupPrepared=false;

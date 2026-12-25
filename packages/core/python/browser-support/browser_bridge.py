@@ -55,6 +55,9 @@ class _BucketMap:
         self.stream = stream
         self.kind = kind
         self.count, self.offsets = spec
+        self.compressed = self.count < 0
+        if self.compressed:
+            self.count = -1-self.count
         self.read = lru_cache(maxsize=96)(self._read)
 
     def __bool__(self):
@@ -65,7 +68,14 @@ class _BucketMap:
         if begin == end:
             return {}
         self.stream.seek(begin)
-        values = json.loads(self.stream.read(end - begin))
+        raw = self.stream.read(end - begin)
+        if self.compressed:
+            import zlib
+            result = {}
+            for key, rows in json.loads(zlib.decompress(raw)):
+                result.setdefault(tuple(key) if self.kind=='phrases' else key, []).extend(rows)
+            return result
+        values = json.loads(raw)
         if self.kind in ('pairs', 'phrases'):
             return {tuple(k): v for k, v in values}
         return dict(values)
@@ -93,7 +103,96 @@ def _pack(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
 
 
+# Build bounded groups in dictionary order. Each checkpoint contains only
+# data, including repeated keys that straddle group boundaries.
+class _PhraseBuckets:
+    def __init__(self, phrases):
+        self.phrases = phrases
+        self.groups = [bytearray() for _ in range(16384)]
+        self.count = 0
+
+    def add(self, rows):
+        for key, values in rows:
+            if self.phrases: key = tuple(key)
+            group = self.groups[_bucket(key, len(self.groups))]
+            if group:
+                group.extend(b',')
+            group.extend(_pack((key, values)))
+            self.count += 1
+
+    def finish(self):
+        import zlib
+        stream = io.BytesIO()
+        offsets = [0]
+        for i, group in enumerate(self.groups):
+            if group:
+                stream.write(zlib.compress(b'[' + group + b']', 1))
+            self.groups[i] = None
+            offsets.append(stream.tell())
+        return _BucketMap(stream, (-1-self.count, offsets), 'phrases' if self.phrases else 'children')
+
+
+async def _prepare_phrases(engine, cache):
+    import sqlite3, zlib
+    from types import SimpleNamespace
+    from backend.spaced_phrases import PhraseIndex
+    from pyodide.ffi import to_js
+    phrase, child = _PhraseBuckets(True), _PhraseBuckets(False)
+    identity = json.dumps([engine.fingerprint, engine.dictionary_metadata, _engine_version()],sort_keys=True)
+    where = """origin_raw IS NOT NULL AND written_form GLOB '*[가-힣][^가-힣][가-힣]*'
+               AND length(written_form) BETWEEN 3 AND 19"""
+    with contextlib.closing(sqlite3.connect(Path(DB_PATH).as_uri()+'?mode=ro',uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        total = db.execute('SELECT count(*) FROM entries WHERE '+where).fetchone()[0]
+        done = reused = 0
+        last = None
+        while done < total:
+            size = min(8192, total-done)
+            restored = None
+            key = str(done)
+            try:
+                value = await cache(key, identity, None)
+                if value is not None:
+                    chunk = json.loads(zlib.decompress(bytes(value.to_py())))
+                    if chunk[:3] == [last, size, total]:
+                        restored = chunk
+            except Exception:
+                pass
+            if restored is None:
+                tail = '' if last is None else ' AND id > ?'
+                args = () if last is None else (last,)
+                rows = db.execute('SELECT id,written_form,origin_raw,subject_category,semantic_category '
+                                  'FROM entries WHERE '+where+tail+' ORDER BY id LIMIT 8192', args).fetchall()
+                if len(rows) != size:
+                    raise ValueError('Dictionary changed during phrase indexing')
+                index = PhraseIndex(dict(row) for row in rows)
+                end = rows[-1]['id']
+                a, b = list(index.phrases.items()), list(index.children.items())
+                try:
+                    data = zlib.compress(_pack([last, size, total, end, a, b]), 1)
+                    await cache(key, identity, to_js(bytearray(data)))
+                except Exception:
+                    _report_progress(dict(stage='index-warmup',index='phrase',event='write-failed'))
+            else:
+                _, _, _, end, a, b = restored
+                reused += size
+            phrase.add(a)
+            child.add(b)
+            last = end
+            done += size
+            _report_progress(dict(stage='index-warmup',index='phrase',event='checkpoint',
+                                  processed=done,total=total,reused=reused))
+    return SimpleNamespace(phrases=phrase.finish(),children=child.finish())
+
+
 def _write_map(stream, mapping):
+    if isinstance(mapping, _BucketMap) and mapping.compressed:
+        base = stream.tell()
+        mapping.stream.seek(0)
+        while block := mapping.stream.read(1024*1024):
+            stream.write(block)
+            yield
+        return -1-mapping.count, [base+x for x in mapping.offsets]
     size = min(65536, max(1, len(mapping) // 12))
     groups = [[] for _ in range(size)]
     for i, key in enumerate(mapping):
@@ -276,6 +375,11 @@ async def _get_engine(db_path=None):
         if _startup_maps is not None and Path(db_path).resolve() == Path(DB_PATH).resolve():
             _engine.startup_maps = _startup_maps
     await _engine.initialize()
+    cache = globals().get('_phrase_cache')
+    if cache is not None and _engine.dictionary is not None and _engine.dictionary._phrase_index is None:
+        _report_progress(dict(stage='index-warmup',index='phrase',event='start'))
+        _engine.dictionary._phrase_index = await _prepare_phrases(_engine, cache)
+        _report_progress(dict(stage='index-warmup',index='phrase',event='done'))
     return _engine
 
 async def analyze(text, modes, db_path=None, progress=None):
