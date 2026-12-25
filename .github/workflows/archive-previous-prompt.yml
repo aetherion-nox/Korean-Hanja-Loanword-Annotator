@@ -1,0 +1,30 @@
+name: Archive previous origin prompt releases
+on:
+  push:
+    branches: [maintenance/archive-previous-origin-prompts]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.event.created && startsWith(github.event.head_commit.message, 'Archive previous origin prompt releases')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify replacements and archive the four superseded versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > releases.json
+          jq -e 'any(.[]; .tag_name=="web-v2.0.9-stable" and .draft==false and .prerelease==false and .target_commitish=="b21b3b82cc94629daafcd1a4a8176297153cecf2" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .tag_name=="web-v2.0.18" and .draft==false and .prerelease==true and .target_commitish=="b5eb1bd1a3ad2b357feb994e88d879cb5ec381d0" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .tag_name=="epub-v2.0.3" and .draft==false and .prerelease==false and .target_commitish=="b21b3b82cc94629daafcd1a4a8176297153cecf2" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .tag_name=="srt-v2.0.3" and .draft==false and .prerelease==false and .target_commitish=="b21b3b82cc94629daafcd1a4a8176297153cecf2" and any(.assets[]; (.name|startswith("Korean-")) and .size>90000000))' releases.json
+          jq -e 'any(.[]; .id==497512329 and .tag_name=="web-v2.0.8-stable" and ([.assets[].id]|sort)==[941612123,941612126,941612127])' releases.json
+          jq -e 'any(.[]; .id==497512050 and .tag_name=="srt-v2.0.2" and ([.assets[].id]|sort)==[941610686,941610687])' releases.json
+          jq -e 'any(.[]; .id==497511808 and .tag_name=="epub-v2.0.2" and ([.assets[].id]|sort)==[941609390,941609396])' releases.json
+          jq -e 'any(.[]; .id==497514292 and .tag_name=="web-v2.0.17" and ([.assets[].id]|sort)==[941622869,941622870,941622871])' releases.json
+          gh api --method PATCH "$api/497512329" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497512050" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497511808" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497514292" -F draft=true --jq '.draft' | grep -x true
