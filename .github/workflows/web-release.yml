@@ -1,7 +1,7 @@
-name: Stable Web 2.0.8, EPUB and SRT 2.0.2
+name: Stable Web 2.0.9, EPUB and SRT 2.0.3
 on:
   push:
-    branches: [release/web-v2.0.8-stable]
+    branches: [release/web-v2.0.9-stable]
 permissions:
   contents: read
 concurrency:
@@ -17,7 +17,7 @@ jobs:
     with:
       product: ${{ matrix.product }}
   publish:
-    if: startsWith(github.event.head_commit.message, 'Publish stable 2.0.8')
+    if: startsWith(github.event.head_commit.message, 'Publish stable 2.0.9')
     needs: test
     runs-on: ubuntu-24.04
     permissions:
@@ -55,7 +55,7 @@ jobs:
               python3 scripts/release_inputs.py hanja dist/hanja_dict.zip
             fi
             (cd dist && sha256sum *.zip > SHA256SUMS.txt)
-            gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest="$latest" --title "${product^^} v$version · 混合词源与外来语显示" --notes-file "docs/$tag.md"
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest="$latest" --title "${product^^} v$version · 恢复实验性词源提示词" --notes-file "docs/$tag.md"
             mv dist "$RUNNER_TEMP/$tag"
             gh release download "$tag" --dir "$RUNNER_TEMP/check-$tag"
             diff -qr "$RUNNER_TEMP/$tag" "$RUNNER_TEMP/check-$tag"
