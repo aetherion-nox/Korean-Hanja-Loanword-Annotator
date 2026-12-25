@@ -31,7 +31,8 @@ export function alignMixedLiteralOrigin(surface,spelling,config={}){
   if(HANGUL.test(value)){pieces.push({value,kind:'anchor',min:value.length});continue;}
   if(HAN.test(value)&&config.experimentalHanja===true){
    hasHanja=true;pieces.push({value,kind:'hanja',min:[...value].length});
-  }else if(LATIN.test(value)&&HAS_LATIN.test(value)&&config.experimentalLoanword===true){
+  }else if(config.experimentalLoanword===true&&HAS_LATIN.test(value)&&value.split(' ').every(word=>LATIN.test(word))){
+   // Internal spaces do not split a multiword name into separate source spans.
    hasLoanword=true;pieces.push({value,kind:'loanword',min:1});
   }else return null;
  }
