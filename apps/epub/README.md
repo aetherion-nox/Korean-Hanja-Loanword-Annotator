@@ -1,6 +1,6 @@
 # 韩语 EPUB 标注器
 
-当前版本为 **v2.0.3**。为韩语电子书显示汉字词和外来语词源，帮助阅读时理解词汇。扩展在浏览器内使用 Kiwi 分词与词典进行分析，也可选择通过大模型处理有歧义的词语或补充词源。
+当前版本为 **v2.0.4**。为韩语电子书显示汉字词和外来语词源，帮助阅读时理解词汇。扩展在浏览器内使用 Kiwi 分词与词典进行分析，也可选择通过大模型处理有歧义的词语或补充词源。
 
 ## 实际效果
 
@@ -22,7 +22,7 @@
 
 ## 安装
 
-1. 下载并解压 [EPUB v2.0.3 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.3/Korean-EPUB-Annotator-v2.0.3.zip)。
+1. 下载并解压 [EPUB v2.0.4 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.4/Korean-EPUB-Annotator-v2.0.4.zip)。
 2. 在 Chrome 打开 `chrome://extensions`，启用**开发者模式**。
 3. 点击**加载已解压的扩展程序**，选择含有 `manifest.json` 的文件夹。
 4. 点击扩展图标打开标注页面。
@@ -31,7 +31,7 @@
 
 ## 词典
 
-在**设置**中导入词典，可使用[预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.9-stable/hanja_dict.zip)（下载并解压 `hanja_dict.zip`，导入其中的 DB），也可直接导入[韩国语基础词典](https://krdict.korean.go.kr/download/downloadPopup)提供的 JSON 格式 ZIP。
+在**设置**中导入词典，可使用[预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.10-stable/hanja_dict.zip)（下载并解压 `hanja_dict.zip`，导入其中的 DB），也可直接导入[韩国语基础词典](https://krdict.korean.go.kr/download/downloadPopup)提供的 JSON 格式 ZIP。
 
 预制词典根据韩国国立国语院《韩国语基础词典》制作，属于非官方发行。文本数据采用 [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)；图片和音频链接不因此获得相同许可。
 
@@ -58,7 +58,7 @@
 
 [通用安装和升级说明](../../README.md#安装和升级) · [构建、测试和发布](../../docs/build-and-release.md)
 
-[下载 EPUB v2.0.3 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.3/Korean-EPUB-Annotator-v2.0.3.zip) · [第三方声明](../../packages/shared/THIRD_PARTY_NOTICES.md)
+[下载 EPUB v2.0.4 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.4/Korean-EPUB-Annotator-v2.0.4.zip) · [第三方声明](../../packages/shared/THIRD_PARTY_NOTICES.md)
 
 ### 标注样式
 
@@ -66,7 +66,7 @@
 
 ## 更新日志
 
-**v2.0.3：** 恢复实验性词源审核提示词，保留混合词源校验和方向符号清理。[完整发布说明](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/epub-v2.0.3)。
+**v2.0.4：** 实验性审核要求覆盖整个复合词，并按已启用的词源类型提供组合示例。[完整发布说明](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/epub-v2.0.4)。
 
 <details>
 <summary>旧版更新记录</summary>
