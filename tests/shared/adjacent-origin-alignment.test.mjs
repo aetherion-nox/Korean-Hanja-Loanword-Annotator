@@ -10,6 +10,7 @@ const target=surface=>({target_id:'t0',context:'앞 '+surface+' 뒤',start:2,end
 
 for(const [surface,c,parts] of [
  ['도요타자동차','Toyota自動車',[['도요타','Toyota'],['자동차','自動車']]],
+ ['니혼게이자이신문','Nihon Keizai新聞',[['니혼게이자이','Nihon Keizai'],['신문','新聞']]],
  ['요미우리신문','Yomiuri新聞',[['요미우리','Yomiuri'],['신문','新聞']]],
  ['스포츠동아','sports東亞',[['스포츠','sports'],['동아','東亞']]],
  ['게임동아','game東亞',[['게임','game'],['동아','東亞']]],
@@ -55,12 +56,16 @@ test('compound coverage applies to experimental prompts, including manual and re
    const settings={...mode,...extra};
    for(const prompt of [buildReviewInstructions(settings),buildManualPrompt(t.context,[t],'test',settings)]){
     assert.equal(prompt.split(rule).length,2);
+    assert.doesNotMatch(prompt,/니혼게이자이|요미우리|Nihon Keizai|Yomiuri/);
+    assert.equal(prompt.includes('phonetically transcribed foreign names'),!!mode.experimentalLoanword);
     assert.match(prompt,/anywhere \(not only suffixes\)/);
     for(const [sample,enabled] of [
      ['터부도→taboo도',mode.experimentalLoanword],
      ['금기도→禁忌도',mode.experimentalHanja],
      ['재확인도→재確認도',mode.experimentalHanja],
      ['게임산업→game産業',mode.experimentalLoanword&&mode.experimentalHanja],
+     ['오사카성→Osaka城',mode.experimentalLoanword&&mode.experimentalHanja],
+     ['뉴욕시→New York市',mode.experimentalLoanword&&mode.experimentalHanja],
      ['문화센터→文化center',mode.experimentalLoanword&&mode.experimentalHanja]
     ]){
      assert.equal(prompt.includes(sample),!!enabled,sample);
@@ -88,4 +93,23 @@ test('keep exact Hangul for unconverted parts and preserve the null fallback',()
  const keep={choice_id:null,type:'keep',replacement:t.surface,entry_id:null,definitions:[]};
  const result=validateExperimentalChoices([{...t,options:[keep]}],{results:[{t:t.target_id,c:null}]},config);
  assert.equal(result.accepted[0].option.type,'keep');
+});
+
+import {projectMixedRecovery} from '../mixed-origin-alignment.js';
+test('foreign phonetic components keep Latin word spacing in recovery without changing source boundaries',()=>{
+ const t=target('니혼게이자이신문');
+ const binding={...t,literalOrigin:{hanja:true,loanword:true}};
+ const recover=c=>projectMixedRecovery(binding,c,{text:t.context},{hanja:true,loanword:true});
+ assert.deepEqual(recover('Nihon Keizai新聞').map(a=>[a.start,a.end,a.replacement]),[[2,8,'Nihon Keizai'],[8,10,'新聞']]);
+ for(const c of ['日本經濟新聞','Nihon  Keizai新聞','Nihon Keizai 新聞','Nihon\tKeizai新聞',' Nihon Keizai新聞']){
+  assert.equal(literalOriginOption(t,c,config),null);
+  assert.equal(recover(c),null);
+ }
+ assert.ok(literalOriginOption(t,'Nihon Keizai신문',{experimentalLoanword:true}));
+ assert.ok(literalOriginOption(t,'니혼게이자이新聞',{experimentalHanja:true}));
+ assert.equal(literalOriginOption(t,'Nihon Keizai新聞',{experimentalLoanword:true}),null);
+ assert.equal(literalOriginOption(t,'Nihon Keizai新聞',{experimentalHanja:true}),null);
+ assert.equal(literalOriginOption(target('요미우리신문'),'讀賣新聞',config),null);
+ assert.equal(literalOriginOption(target('니혼 게이자이신문'),'Nihon Keizai新聞',config),null);
+ assert.ok(literalOriginOption(target('일본경제신문'),'日本經濟新聞',config));
 });
