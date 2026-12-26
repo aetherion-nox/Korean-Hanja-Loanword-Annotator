@@ -8,7 +8,7 @@ A **Korean Hanja annotator** for Chrome and Edge, built for reading Korean in co
 
 | Extension | Choose it for | Direct download | Guide |
 | --- | --- | --- | --- |
-| Web | Read Korean web pages with in-text Hanja and original loanword spellings. | [Web v2.0.15 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.15-stable/Korean-Web-Annotator-v2.0.15.zip) | [Product guide](apps/web/README.md) |
+| Web | Read Korean web pages with in-text Hanja and original loanword spellings. | [Web v2.1.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.0-stable/Korean-Web-Annotator-v2.1.0.zip) | [Product guide](apps/web/README.md) |
 | EPUB | Annotate a whole Korean ebook and export a new EPUB with its chapter structure. | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [Product guide](apps/epub/README.md) |
 | SRT subtitles | Annotate Korean or bilingual subtitles while keeping timecodes and other languages. | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [Product guide](apps/srt/README.md) |
 
@@ -26,7 +26,7 @@ Annotations appear in the text instead of in a pop-up you have to open for every
 
 Extract the prebuilt ZIP and import the DB file. Alternatively, import the official Korean Basic Dictionary JSON ZIP directly.
 
-- [Prebuilt dictionary ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.15-stable/hanja_dict.zip)
+- [Prebuilt dictionary ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.0-stable/hanja_dict.zip)
 - [Official dictionary download](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## Optional model review

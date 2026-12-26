@@ -31,7 +31,7 @@
 
 ## 词典
 
-在**设置**中导入词典，可使用[预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.15-stable/hanja_dict.zip)（下载并解压 `hanja_dict.zip`，导入其中的 DB），也可直接导入[韩国语基础词典](https://krdict.korean.go.kr/download/downloadPopup)提供的 JSON 格式 ZIP。
+在**设置**中导入词典，可使用[预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.0-stable/hanja_dict.zip)（下载并解压 `hanja_dict.zip`，导入其中的 DB），也可直接导入[韩国语基础词典](https://krdict.korean.go.kr/download/downloadPopup)提供的 JSON 格式 ZIP。
 
 预制词典根据韩国国立国语院《韩国语基础词典》制作，属于非官方发行。文本数据采用 [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)；图片和音频链接不因此获得相同许可。
 
