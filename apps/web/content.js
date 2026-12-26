@@ -313,6 +313,63 @@
     }
     return result.length?result:[...ruby.getClientRects()];
   }
+  // A streamed update can leave Chromium painting a reading on the previous
+  // line. Check only the rubies from this operation as they approach the viewport.
+  let readingLayoutObserver;
+  function checkReadingLayout(operation){
+    readingLayoutObserver??=new IntersectionObserver((entries,observer)=>{
+      const collisions=[],cache=new Map(),range=document.createRange();
+      for(const {target:ruby,isIntersecting} of entries){
+        if(!isIntersecting&&ruby.isConnected)continue;
+        observer.unobserve(ruby);
+        if(!ruby.isConnected)continue;
+        const rt=ruby.querySelector(':scope > rt.kra-annotation');
+        if(!rt||!rt.getClientRects().length)continue;
+        range.selectNodeContents(rt);
+        const reading=range.getBoundingClientRect();
+        if(!reading.width||!reading.height)continue;
+        const base=readingBaseRects(ruby)[0];
+        if(!base||reading.top>=base.top||getComputedStyle(ruby).writingMode!=='horizontal-tb')continue;
+        const block=ruby.closest(BLOCK_TAGS+',div,section,article,main')||ruby.parentElement;
+        if(!block)continue;
+        const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+        walker.currentNode=ruby;
+        // Bound the search even in dense runs of adjacent annotations.
+        for(let i=0;i<64;i++){
+          const node=walker.previousNode();
+          if(!node)break;
+          if(node.parentElement?.closest('rt,rp')||!node.data.trim())continue;
+          if(!cache.has(node)){
+            range.selectNodeContents(node);
+            cache.set(node,Array.from(range.getClientRects()));
+          }
+          const rects=cache.get(node);
+          // Font boxes include empty leading. Require substantial intersection
+          // with a higher line, not a touching edge or the ruby's own baseline.
+          if(rects.some(r=>r.bottom<=base.top+base.height*.3&&
+            Math.min(r.right,reading.right)-Math.max(r.left,reading.left)>1&&
+            Math.min(r.bottom,reading.bottom)-Math.max(r.top,reading.top)>.4*Math.min(r.height,reading.height))){
+            collisions.push(rt);break;
+          }
+          if(rects.length&&rects.at(-1).bottom<reading.top)break;
+        }
+      }
+      if(!collisions.length)return;
+      // One synchronous layout flush per batch. Restore exact attributes
+      // before paint so history snapshots and the user's modes stay valid.
+      const original=collisions.map(rt=>rt.getAttribute('style'));
+      try{
+        for(const rt of collisions)rt.style.setProperty('display','none','important');
+        void collisions[0].offsetHeight;
+      }finally{
+        collisions.forEach((rt,i)=>original[i]===null?rt.removeAttribute('style'):rt.setAttribute('style',original[i]));
+      }
+    },{rootMargin:'200px 0px'});
+    for(const record of operation)for(const node of record.inserted||[]){
+      if(node.isConnected&&node.matches?.(OWN_RUBY))readingLayoutObserver.observe(node);
+    }
+  }
+
   function readingContains(rects,x,y){
     return rects.some(r=>x>=r.left-.5&&x<=r.right+.5&&y>=r.top-.5&&y<=r.bottom+.5);
   }
@@ -2667,6 +2724,8 @@
     if (currentTask === task) currentTask = null;
     configureRecovery();
     try { task.port.disconnect(); } catch {}
+    if(completed&&task.operation?.length&&typeof IntersectionObserver==='function')
+      checkReadingLayout(task.operation);
   }
 
   function cancelTask() {
