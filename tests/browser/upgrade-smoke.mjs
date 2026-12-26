@@ -231,14 +231,52 @@ try{
     console.log('PASS measured reading position',id,JSON.stringify(g));
   };
   await checkRow('overlap');
-  assert.ok(await layout.evaluate(()=>window.streamFrame>0&&window.resetCount===0));
+  assert.ok(await layout.evaluate(()=>window.streamFrame>0));
   await layout.evaluate(()=>{
     const rt=document.getElementById('delayed');
     rt.style='position:absolute;left:0;top:0';
     window.before[3]=rt.parentElement.outerHTML;
   });
   await checkRow('delayed');
-  assert.equal(await layout.evaluate(()=>window.resetCount),0,'Streaming should never reset the page');
+  await layout.waitForFunction(()=>window.resetCount===2,null,{timeout:3000});
+  // Keep the same paragraph busy without sending DONE. Verify that the
+  // native reset runs during writes, is throttled and stops when idle.
+  await layout.evaluate(()=>{
+    window.liveWrites=0;
+    const p=document.getElementById('normal').closest('p');
+    const source=p.querySelector('ruby');
+    window.writeLoop=setInterval(()=>{
+      const ruby=source.cloneNode(true);
+      ruby.querySelector('rt').removeAttribute('id');
+      p.querySelector('ruby:last-of-type').after(ruby);
+      if(p.querySelectorAll('ruby').length>2)source.nextElementSibling.remove();
+      window.liveWrites++;
+      checkReadingLayout([{parent:p,inserted:[ruby]}],false,true);
+    },60);
+  });
+  await layout.waitForFunction(()=>window.resetCount>=4,null,{timeout:5000});
+  const live=await layout.evaluate(()=>{
+    clearInterval(window.writeLoop);
+    const p=document.getElementById('normal').closest('p');
+    p.querySelector('ruby:last-of-type').remove();
+    return {writes:window.liveWrites,resets:window.resetCount};
+  });
+  assert.ok(live.writes>2&&live.resets===4,JSON.stringify(live));
+  console.log('PASS throttled native reset while stream is still open',live);
+  // Simulate the following line collapsing onto the preceding body text:
+  // the centre distance is below the old 55% threshold.
+  const collision=await layout.evaluate(()=>{
+    const p=document.getElementById('normal').closest('p');
+    const ruby=p.querySelector('ruby'),prior=p.querySelector('span');
+    const r=document.createRange();r.selectNodeContents(prior);
+    const line=r.getBoundingClientRect(),base=readingBaseRects(ruby)[0];
+    prior.style.position='relative';
+    prior.style.top=(base.top-line.top-.30*base.height)+'px';
+    const hit=measureReadingCollisions(new Set([p])).has(p);
+    prior.removeAttribute('style');
+    return hit;
+  });
+  assert.ok(collision,'detect a base overlapping previous text even with a tiny baseline gap');
   console.log('PASS streaming collision repair and delayed paragraph recheck before DONE');
   await layout.locator('ruby').last().scrollIntoViewIfNeeded();
   await checkRow('later');
