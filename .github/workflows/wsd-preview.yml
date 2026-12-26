@@ -1,7 +1,7 @@
-name: Web 2.2.0 Hanja WSD
+name: Web 2.2.1 Hanja WSD
 on:
   push:
-    branches: [preview/web-v2.2.0-wsd]
+    branches: [preview/web-v2.2.1-wsd]
 permissions:
   contents: read
 concurrency:
@@ -88,11 +88,11 @@ jobs:
           node tests/browser/hanja-settings.mjs
           node tests/browser/hanja-wsd.mjs
           node tests/browser/webgpu-wsd.mjs
-          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.2.0.zip
+          xvfb-run -a node tests/browser/upgrade-smoke.mjs web "$RUNNER_TEMP/web.zip" dist/Korean-Web-Annotator-v2.2.1.zip
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
-          name: Web-2.2.0-settings
+          name: Web-2.2.1-settings
           path: .work/screens/*.png
           retention-days: 5
       - name: Retain the exact browser-tested packages
@@ -105,7 +105,7 @@ jobs:
           key: web-release-${{ github.sha }}-${{ github.run_attempt }}
           path: dist
   draft:
-    if: startsWith(github.event.head_commit.message, 'Stage Web 2.2.0')
+    if: startsWith(github.event.head_commit.message, 'Stage Web 2.2.1')
     needs: export
     runs-on: ubuntu-24.04
     permissions:
@@ -124,14 +124,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(jq -r .web versions.json)" = 2.2.0
-          tag=web-v2.2.0
+          test "$(jq -r .web versions.json)" = 2.2.1
+          tag=web-v2.2.1
           (cd dist && sha256sum -c SHA256SUMS.txt)
           test -z "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --draft --prerelease --latest=false \
-            --title 'Web v2.2.0 · 含本地 WSD 模型 · 原生注音排版' --notes-file docs/release-notes-2.2.0.md
+            --title 'Web v2.2.1 · 含本地 WSD 模型 · 流式写回叠行修复' --notes-file docs/release-notes-2.2.1.md
           mkdir -p "$RUNNER_TEMP/verify"
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.2.0" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="web-v2.2.1" and .draft and .prerelease)' > "$RUNNER_TEMP/draft.json"
           jq -e --arg sha "$GITHUB_SHA" '.target_commitish==$sha and (.assets|length)==3' "$RUNNER_TEMP/draft.json"
           for asset in dist/*; do
             name="$(basename "$asset")"
@@ -141,5 +141,5 @@ jobs:
           (cd "$RUNNER_TEMP/verify" && sha256sum -c SHA256SUMS.txt)
           # Publishing is gated by verified tests/artifact digests.
           gh release edit "$tag" --draft=false --prerelease --latest=false
-          gh release view "$tag" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft==false and .isPrerelease==true and .tagName=="web-v2.2.0")'
+          gh release view "$tag" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft==false and .isPrerelease==true and .tagName=="web-v2.2.1")'
 

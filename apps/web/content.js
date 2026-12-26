@@ -314,12 +314,24 @@
     }
     return result.length?result:[...ruby.getClientRects()];
   }
-  // Blink can retain a stale line box after streamed updates. Rebuild it once
-  // using the same selectors as the display controls, without a settings write.
+  // Blink can retain a stale line box even when Range returns normal geometry.
+  // Coalesce real stream writes on a fixed deadline. A busy source must not
+  // move that deadline, and an idle stream must not run a periodic timer.
   let readingLayoutObserver,readingResetFrame,readingCheckFrame,readingFollowup;
   const nearbyReadings=new Set();
+  let streamResetTimer=null,nextStreamReset=0;
+  function scheduleStreamReadingReset(){
+    if(streamResetTimer!==null||readingResetFrame)return;
+    streamResetTimer=setTimeout(()=>{
+      streamResetTimer=null;
+      if(!readingResetFrame)readingResetFrame=requestAnimationFrame(resetReadingLines);
+    },Math.max(350,nextStreamReset-performance.now()));
+  }
   function resetReadingLines(){
     readingResetFrame=0;
+    clearTimeout(streamResetTimer);
+    streamResetTimer=null;
+    const started=performance.now();
     const root=document.documentElement;
     const attrs=['data-kra-hangul-display','data-kra-loanword-display']
       .map(key=>[key,root.getAttribute(key)]).filter(([,v])=>v===null||v==='always');
@@ -338,6 +350,10 @@
     }
     if(window.scrollX!==x||window.scrollY!==y)
       window.scrollTo({left:x,top:y,behavior:'instant'});
+    // Bound the cost on long pages and mobile devices. Completion bypasses
+    // this throttle, as does the lightweight per-frame collision check.
+    const ended=performance.now();
+    nextStreamReset=ended+Math.max(1000,(ended-started)*20);
     scheduleReadingCheck();
   }
   const readingBlock=node=>node.closest(BLOCK_TAGS+',div,section,article,main')||node.parentElement;
@@ -355,7 +371,7 @@
       const reading=range.getBoundingClientRect();
       if(!reading.width||!reading.height)continue;
       const base=readingBaseRects(ruby)[0];
-      if(!base||reading.top>=base.top||getComputedStyle(ruby).writingMode!=='horizontal-tb')continue;
+      if(!base||getComputedStyle(ruby).writingMode!=='horizontal-tb')continue;
       const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
       walker.currentNode=ruby;
       for(let i=0;i<64;i++){
@@ -367,13 +383,20 @@
           cache.set(node,Array.from(range.getClientRects()));
         }
         const rects=cache.get(node);
-        // Compare line centres so tight leading cannot hide the line above.
-        if(rects.some(r=>base.top+base.height/2-r.top-r.height/2>.55*base.height&&
-          Math.min(r.right,reading.right)-Math.max(r.left,reading.left)>1&&
-          Math.min(r.bottom,reading.bottom)-Math.max(r.top,reading.top)>.30*Math.min(r.height,reading.height))){
+        // When two baselines collapse the reading can sit ABOVE both
+        // lines. Test the base independently, excluding touching glyphs.
+        if(rects.some(r=>{
+          const baseWidth=Math.min(r.right,base.right)-Math.max(r.left,base.left);
+          const baseHeight=Math.min(r.bottom,base.bottom)-Math.max(r.top,base.top);
+          if(baseWidth>.25*Math.min(r.width,base.width,base.height)&&
+             baseHeight>.40*Math.min(r.height,base.height))return true;
+          return reading.top<base.top&&base.top+base.height/2-r.top-r.height/2>.55*base.height&&
+            Math.min(r.right,reading.right)-Math.max(r.left,reading.left)>1&&
+            Math.min(r.bottom,reading.bottom)-Math.max(r.top,reading.top)>.30*Math.min(r.height,reading.height);
+        })){
           collisions.add(ruby.parentElement);break;
         }
-        if(rects.length&&rects.at(-1).bottom<reading.top)break;
+        if(rects.length&&rects.at(-1).bottom<Math.min(reading.top,base.top))break;
       }
     }
     return collisions;
@@ -459,9 +482,10 @@
     }
     if(streaming){
       scheduleReadingCheck(changed);
-      // A busy paragraph must not postpone another paragraph's follow-up.
+      if(added||nearbyReadings.size)scheduleStreamReadingReset();
+      // Recheck during a burst even if the same paragraph changes every frame.
       for(const block of changed){
-        clearTimeout(readingTimers.get(block));
+        if(readingTimers.has(block))continue;
         readingTimers.set(block,setTimeout(()=>{
           readingTimers.delete(block);
           if(block.isConnected)scheduleReadingCheck(new Set([block]));
