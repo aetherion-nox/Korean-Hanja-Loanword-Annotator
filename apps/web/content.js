@@ -324,6 +324,9 @@
     const attrs=['data-kra-hangul-display','data-kra-loanword-display']
       .map(key=>[key,root.getAttribute(key)]).filter(([,v])=>v===null||v==='always');
     if(!attrs.length)return;
+    // Hiding readings can temporarily shorten a long page enough for Blink
+    // to clamp the scroll position, especially near the last paragraph.
+    const x=window.scrollX,y=window.scrollY;
     try{
       for(const [key] of attrs)root.setAttribute(key,'never');
       void root.offsetHeight;
@@ -333,6 +336,8 @@
         else root.setAttribute(key,value);
       }
     }
+    if(window.scrollX!==x||window.scrollY!==y)
+      window.scrollTo({left:x,top:y,behavior:'instant'});
     scheduleReadingCheck();
   }
   function measureReadingCollisions(){
@@ -2793,6 +2798,7 @@
     // open Shadow DOM. The tab coordinator calls every accessible frame.
     let removed=0;
     for(const root of openTextRoots())for(const ruby of root.querySelectorAll(OWN_RUBY)){
+      ruby.parentElement?.removeAttribute('data-kra-reading-stack');
       ruby.replaceWith(document.createTextNode(ruby.dataset.kraOriginal||''));removed++;
     }
     status('已还原', 0);
@@ -2847,6 +2853,10 @@
     }
     if(!changed&&!operation.recoveryBefore?.size)
       return {ok:false,error:'网页已经替换了此步骤涉及的节点；无法安全撤销。'};
+    for(const {parent} of operation){
+      if(parent?.hasAttribute?.('data-kra-reading-stack')&&!parent.querySelector(':scope > '+OWN_RUBY))
+        parent.removeAttribute('data-kra-reading-stack');
+    }
     history.pop();redoStack.push(operation);
     configureRecovery();
     if(changed<operation.length)restoreKnownAnnotations();

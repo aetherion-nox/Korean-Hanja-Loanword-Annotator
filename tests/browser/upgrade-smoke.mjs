@@ -236,6 +236,27 @@ try{
   assert.equal(await layout.locator('html').getAttribute('data-kra-hangul-display'),'always');
   assert.equal(await layout.locator('html').getAttribute('data-kra-loanword-display'),'never');
   assert.ok(await layout.evaluate(()=>[...document.querySelectorAll('ruby')].every((r,i)=>r.outerHTML===window.before[i])));
+  // Model the three adjacent collisions in a narrow, densely annotated article.
+  await layout.evaluate(()=>{
+    const p=document.createElement('p');
+    p.style='position:relative;font:20px/1.4 sans-serif';
+    const pair=(base,rt,left)=>'<ruby class="kra-ruby" kra-annotated="true" data-kra-type="hanja">'+base+
+      '<rt id="'+rt+'" class="kra-annotation" style="position:absolute;left:'+left+'px;top:0">'+rt+'</rt></ruby>';
+    p.innerHTML='<span>競爭力이 뿌리째 흔들리고 있다는</span><br>오랜 '+pair('競爭','경쟁',44)+' '+
+      pair('關係','관계',92)+'였던 두 '+pair('企業','기업',185)+'을';
+    document.body.append(p);
+    window.scrollTo(0,document.documentElement.scrollHeight);
+    checkReadingLayout([{inserted:p.querySelectorAll('ruby')}]);
+  });
+  for(const id of ['경쟁','관계','기업'])await checkRow(id);
+  const scrollDelta=await layout.evaluate(async()=>{
+    window.scrollTo(0,document.documentElement.scrollHeight);
+    const y=window.scrollY;
+    resetReadingLines();
+    await new Promise(requestAnimationFrame);
+    return Math.abs(window.scrollY-y);
+  });
+  assert.ok(scrollDelta<2,'Reading reset moved the page by '+scrollDelta+'px');
   await layout.evaluate(()=>document.documentElement.setAttribute('data-kra-hangul-display','hover'));
   assert.equal(await layout.locator('#later').isVisible(),false);
   assert.notEqual(await layout.locator('#later').evaluate(rt=>getComputedStyle(rt.parentElement).display),'inline-grid');
