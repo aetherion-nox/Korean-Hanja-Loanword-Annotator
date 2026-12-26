@@ -61,7 +61,7 @@ export function createMergedFrameReviewCoordinator({run,createSession,renderRepo
   state.finished=true;clearTimeout(state.timer);
   const frames=[...state.reports.values()].sort((a,b)=>a.frameId-b.frameId);
   const totals=Object.fromEntries(renderFields.map(k=>[k,frames.reduce((n,r)=>n+r[k],0)]));
-  const summary={frames,totals,expectedFrames:group.parts.length,
+  const summary={hostFrameId:group.host.frameId,frames,totals,expectedFrames:group.parts.length,
    reportedFrames:frames.length,missingFrameIds:missing.map(p=>p.frameId)};
   if(group.host)send(group.host,{type:'FRAME_RENDER_SUMMARY',summary});
   state.resolve();

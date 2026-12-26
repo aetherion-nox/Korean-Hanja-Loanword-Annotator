@@ -3,6 +3,22 @@
   if (globalThis.__KRA_CONTENT_SCRIPT_VERSION__ === VERSION) return;
   globalThis.__KRA_CONTENT_SCRIPT_VERSION__ = VERSION;
   globalThis.__KOREAN_RUBY_ANNOTATOR_LOADED__ = true;
+  // The worker deadline starts at DONE, before the host finishes painting.
+  // Only the host can recover its own measured counts after that deadline.
+  function includeLocalRender(summary,display){
+    const id=summary?.hostFrameId;
+    if(!Number.isInteger(id)||!summary.missingFrameIds.includes(id)||
+       summary.frames.some(frame=>frame.frameId===id))return summary;
+    const totals={...summary.totals},local={frameId:id};
+    for(const key of Object.keys(totals)){
+      if(!Number.isSafeInteger(display[key])||display[key]<0)return summary;
+      local[key]=display[key];
+      totals[key]+=display[key];
+    }
+    const frames=[...summary.frames,local].sort((a,b)=>a.frameId-b.frameId);
+    return {...summary,frames,totals,reportedFrames:frames.length,localHostIncluded:true,
+      missingFrameIds:summary.missingFrameIds.filter(frameId=>frameId!==id)};
+  }
   const OWN_RUBY = 'ruby[kra-annotated="true"]';
   // Only annotation recovery snapshots are bounded. Full-page text scanning
   // is not truncated: the sentence pipeline already batches model requests.
@@ -3010,7 +3026,10 @@
       if (task.finished || currentTask !== task || result.operationId !== operationId) return;
       if(task.manualLocalOnly)return;
       if(result.type==='FRAME_RENDER_SUMMARY'){
-        if(task.mergedHost)task.resolveFrameRenderSummary?.(result.summary);
+        if(task.mergedHost){
+          if(task.resolveFrameRenderSummary)task.resolveFrameRenderSummary(result.summary);
+          else task.earlyRenderSummary=result.summary;
+        }
         return;
       }
       if(result.smartSegmentation===true)task.smartSegmentation=true;
@@ -3258,7 +3277,7 @@
         // can finish immediately; only the host needs to wait for totals.
         let summaryPromise;
         if(task.mergedHost){
-          summaryPromise=new Promise(resolve=>{
+          summaryPromise=task.earlyRenderSummary?Promise.resolve(task.earlyRenderSummary):new Promise(resolve=>{
             const timer=setTimeout(()=>{task.resolveFrameRenderSummary=null;resolve(null);},7000);
             task.resolveFrameRenderSummary=value=>{clearTimeout(timer);task.resolveFrameRenderSummary=null;resolve(value);};
           });
@@ -3267,7 +3286,7 @@
         try{port.postMessage({type:'FRAME_RENDER_REPORT',operationId,display});}
         catch{task.resolveFrameRenderSummary?.(null);}
         if(summaryPromise){
-          const summary=await summaryPromise;
+          const summary=includeLocalRender(await summaryPromise,display);
           if(task.finished||currentTask!==task)return;
           if(summary?.totals){
             const t=summary.totals;
@@ -3276,7 +3295,7 @@
             task.frameRenderHasFailures=t.dom_write_failure_count>0;
             globalThis.__KRA_PIPELINE_STATUS__={...globalThis.__KRA_PIPELINE_STATUS__,frameRenderSummary:summary};
             addDiagnostic({stage:'frame-render-summary',level:missingFrames||t.projected_annotations>shown||t.dom_write_failure_count?'warning':'info',
-              message:`跨框架写入汇总：已收到 ${summary.reportedFrames}/${summary.expectedFrames} 个框架回执；预计 ${t.projected_annotations} 个，渲染计数 ${t.rendered_annotations} 个，仍连接 ${shown} 个，失效节点 ${t.invalidated_dom_entries} 个，写入异常 ${t.dom_write_failure_count} 个。${missingFrames?'未回执框架不计入总数：'+summary.missingFrameIds.join('、')+'。':''}`,
+              message:`跨框架写入汇总：${summary.localHostIncluded?'含主框架本地实测，已确认':'已收到'} ${summary.reportedFrames}/${summary.expectedFrames} 个框架回执；预计 ${t.projected_annotations} 个，渲染计数 ${t.rendered_annotations} 个，仍连接 ${shown} 个，失效节点 ${t.invalidated_dom_entries} 个，写入异常 ${t.dom_write_failure_count} 个。${missingFrames?'未回执框架不计入总数：'+summary.missingFrameIds.join('、')+'。':''}`,
               detail:JSON.stringify({...summary,model_stats:result.stats||{}})});
           }else{
             missingFrames=true;
