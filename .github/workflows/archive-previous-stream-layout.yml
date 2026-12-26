@@ -1,0 +1,28 @@
+name: Archive previous stream-layout releases
+on:
+  push:
+    branches: [maintenance/archive-pre-stream-layout]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: startsWith(github.event.head_commit.message, 'Archive previous stream-layout releases')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify replacements and archive only previous versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > releases.json
+          jq -e 'any(.[]; .id==497971337 and .tag_name=="web-v2.0.15-stable" and .draft==false and .prerelease==false and .target_commitish=="f1ac52b03f2c00b5a032a4f208db994c60f20695" and ([.assets[].id]|sort)==[944077168,944077171,944077175])' releases.json
+          jq -e 'any(.[]; .id==497973398 and .tag_name=="web-v2.0.24" and .draft==false and .prerelease==true and .target_commitish=="3632cdd38bea6d68c5e921f265502adaa5d6a466" and ([.assets[].id]|sort)==[944087487,944087489,944087491])' releases.json
+          jq -e 'any(.[]; .id==497939240 and .tag_name=="web-v2.0.14-stable" and .draft==false and .prerelease==false and .target_commitish=="bbf70b853b7be82f5d1f163e6668bb5820c2b984" and ([.assets[].id]|sort)==[943906129,943906130,943906131])' releases.json
+          jq -e 'any(.[]; .id==497919875 and .tag_name=="web-v2.0.13-stable" and .draft==false and .prerelease==false and .target_commitish=="30138ee384303118c0f0c4d833c94f9198020369" and ([.assets[].id]|sort)==[943802988,943802989,943802996])' releases.json
+          jq -e 'any(.[]; .id==497941213 and .tag_name=="web-v2.0.23" and .draft==false and .prerelease==true and .target_commitish=="e22ffb31a3421ce9751b0bd0cbd817fcdfc0b826" and ([.assets[].id]|sort)==[943917214,943917217,943917218])' releases.json
+          jq -e 'any(.[]; .id==497920852 and .tag_name=="web-v2.0.22" and .draft==false and .prerelease==true and .target_commitish=="5060997ec030985292acfd0c49d520c0d9c961da" and ([.assets[].id]|sort)==[943808420,943808421,943808422])' releases.json
+          gh api --method PATCH "$api/497939240" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497919875" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497941213" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497920852" -F draft=true --jq '.draft' | grep -x true
