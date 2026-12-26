@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-TW.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[Download Web v2.0.11 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.11-stable/Korean-Web-Annotator-v2.0.11.zip) · [v2.0.11 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.11-stable)
+[Download Web v2.0.12 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/Korean-Web-Annotator-v2.0.12.zip) · [v2.0.12 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.12-stable)
 
 Annotate Korean web pages with Hanja readings and original loanword forms. Whole-page and selected-text annotation run locally in your browser; optional AI review can resolve ambiguous dictionary entries. Basic annotation needs neither an API key nor a local server.
 
 ## 1. Install the extension
 
-1. Open [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.11-stable/Korean-Web-Annotator-v2.0.11.zip) and download the attached **`Korean-Web-Annotator-v*.zip`** (complete installation package). Do **not** use GitHub's automatically generated **Source code** ZIP.
+1. Open [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/Korean-Web-Annotator-v2.0.12.zip) and download the attached **`Korean-Web-Annotator-v*.zip`** (complete installation package). Do **not** use GitHub's automatically generated **Source code** ZIP.
 2. Extract the ZIP. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
 3. On mobile, use a browser that supports unpacked extensions, such as Quetta.
 
@@ -55,4 +55,4 @@ When API review is enabled, relevant page text and dictionary candidates are sen
 - **An old error persists after updating:** Reload in `chrome://extensions` and refresh the existing tab; old tabs may still run the previous content script.
 - **Manual review has unfinished batches:** Keep the tab open and submit/validate each JSON batch before refreshing.
 
-[Downloads](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.11-stable/hanja_dict.zip) · [Privacy](PRIVACY.md) · [Third-party notices](../../packages/shared/THIRD_PARTY_NOTICES.md)
+[Downloads](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/hanja_dict.zip) · [Privacy](PRIVACY.md) · [Third-party notices](../../packages/shared/THIRD_PARTY_NOTICES.md)

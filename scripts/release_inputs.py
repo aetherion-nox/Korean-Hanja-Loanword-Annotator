@@ -6,10 +6,10 @@ from pathlib import Path
 import subprocess
 
 BASELINES = {
-    "web": ("web-v2.0.11-stable", "Korean-Web-Annotator-v2.0.11.zip", "1a3982f20042fdc01b64fec13dac8f3b4bcd14822ad2dbc357281af8cbc00ec4"),
-    "epub": ("epub-v2.0.5", "Korean-EPUB-Annotator-v2.0.5.zip", "9280e59683f9b5fa51d4776c5b40df4a25d90f429ef366ec906cc1c9e80e11f8"),
-    "srt": ("srt-v2.0.5", "Korean-SRT-Annotator-v2.0.5.zip", "fb4ca72a8d412ae61a7e7d74ce602d8308d92e1862ffabc78564ac14f735e60a"),
-    "hanja": ("web-v2.0.11-stable", "hanja_dict.zip", "d41b9ac1fb9119d9fe5cd2db7c7e6bf77a4563240e75c2f5ea0ccf85c490fb6d"),
+    "web": ("web-v2.0.12-stable", "Korean-Web-Annotator-v2.0.12.zip", "6db9351f6d6f0fc4b583a88e18f546b912c4fae184339a29daea239e52d1e519"),
+    "epub": ("epub-v2.0.6", "Korean-EPUB-Annotator-v2.0.6.zip", "4c3c3351b136970bb6db3a4bb070fa1d01ee8fde685b2fee89de1b51cb6db57f"),
+    "srt": ("srt-v2.0.6", "Korean-SRT-Annotator-v2.0.6.zip", "62fcb0c35f2c750394ea39aa11f49948be4a55a4381afcf94e6a5f49a11afbdf"),
+    "hanja": ("web-v2.0.12-stable", "hanja_dict.zip", "d41b9ac1fb9119d9fe5cd2db7c7e6bf77a4563240e75c2f5ea0ccf85c490fb6d"),
 }
 
 
