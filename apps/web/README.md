@@ -2,7 +2,7 @@
 
 **简体中文** · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-在韩语网页中显示汉字词和外来语的词源，帮助阅读时理解词汇。当前版本为 **v2.0.12**。扩展使用浏览器内的分词器和词典进行分析，也可结合大模型处理有歧义的词语或补充词源。
+在韩语网页中显示汉字词和外来语的词源，帮助阅读时理解词汇。当前版本为 **v2.0.13**。扩展使用浏览器内的分词器和词典进行分析，也可结合大模型处理有歧义的词语或补充词源。
 
 ## 实际效果
 
@@ -29,7 +29,7 @@
 
 ## 安装
 
-1. 下载并解压 [Web v2.0.12 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/Korean-Web-Annotator-v2.0.12.zip)。
+1. 下载并解压 [Web v2.0.13 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.13-stable/Korean-Web-Annotator-v2.0.13.zip)。
 2. 在 Chrome 打开 `chrome://extensions`，开启**开发者模式**。
 3. 点击**加载已解压的扩展程序**，选择包含 `manifest.json` 的文件夹。
 4. 刷新要标注的网页。支持加载扩展的其他浏览器可参考其扩展安装方式。
@@ -42,7 +42,7 @@
 
 可以使用以下任一方式：
 
-1. **预制词典：** 下载 [`hanja_dict.zip`](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/hanja_dict.zip)，解压得到 `hanja_dict.db`。在扩展的**引擎 / API 设置**中选择 DB 文件并导入。
+1. **预制词典：** 下载 [`hanja_dict.zip`](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.13-stable/hanja_dict.zip)，解压得到 `hanja_dict.db`。在扩展的**引擎 / API 设置**中选择 DB 文件并导入。
 2. **官方词典：** 从[韩国国立国语院韩国语基础词典下载页](https://krdict.korean.go.kr/download/downloadPopup)下载 JSON 格式词典 ZIP，在同一设置页选择 ZIP 并导入，无需解压。
 
 预制词典根据韩国国立国语院《韩国语基础词典》制作，属于非官方发行。文本数据采用 [CC BY-SA 2.0 KR](https://creativecommons.org/licenses/by-sa/2.0/kr/)；来源为[韩国语基础词典](https://krdict.korean.go.kr/)。图片及音频链接不因此获得相同许可。
@@ -93,7 +93,7 @@
 - **网页显示异常：** 在扩展管理页重新加载扩展，并刷新网页后重试。
 - **手动审核未完成：** 保持网页打开，按面板提示逐批提交或修正 JSON 答案。
 
-[下载 Web v2.0.12 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/Korean-Web-Annotator-v2.0.12.zip) · [隐私政策](PRIVACY.md) · [第三方声明](../../packages/shared/THIRD_PARTY_NOTICES.md)
+[下载 Web v2.0.13 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.13-stable/Korean-Web-Annotator-v2.0.13.zip) · [隐私政策](PRIVACY.md) · [第三方声明](../../packages/shared/THIRD_PARTY_NOTICES.md)
 
 ## 更新日志
 

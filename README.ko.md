@@ -8,9 +8,9 @@
 
 | 확장 프로그램 | 용도 | ZIP 바로 받기 | 안내서 |
 | --- | --- | --- | --- |
-| 웹 버전 | 한국어 웹페이지를 읽으면서 본문에서 한자와 외래어 원어를 확인합니다. | [Web v2.0.12 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/Korean-Web-Annotator-v2.0.12.zip) | [자세한 사용법](apps/web/README.md) |
-| EPUB 버전 | 한국어 전자책 전체에 주석을 달고 장 구성을 유지한 EPUB을 내보냅니다. | [EPUB v2.0.6 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.6/Korean-EPUB-Annotator-v2.0.6.zip) | [자세한 사용법](apps/epub/README.md) |
-| SRT 자막 버전 | 한국어 또는 이중 언어 자막에 주석을 달고 시간 정보와 다른 언어의 줄은 유지합니다. | [SRT v2.0.6 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.6/Korean-SRT-Annotator-v2.0.6.zip) | [자세한 사용법](apps/srt/README.md) |
+| 웹 버전 | 한국어 웹페이지를 읽으면서 본문에서 한자와 외래어 원어를 확인합니다. | [Web v2.0.13 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.13-stable/Korean-Web-Annotator-v2.0.13.zip) | [자세한 사용법](apps/web/README.md) |
+| EPUB 버전 | 한국어 전자책 전체에 주석을 달고 장 구성을 유지한 EPUB을 내보냅니다. | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [자세한 사용법](apps/epub/README.md) |
+| SRT 자막 버전 | 한국어 또는 이중 언어 자막에 주석을 달고 시간 정보와 다른 언어의 줄은 유지합니다. | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [자세한 사용법](apps/srt/README.md) |
 
 ## 팝업 사전과 무엇이 다른가요?
 
@@ -26,7 +26,7 @@
 
 미리 만든 사전 ZIP의 압축을 풀어 DB 파일을 가져오거나, 국립국어원의 공식 JSON 사전 ZIP을 그대로 가져올 수 있습니다.
 
-- [미리 만든 사전 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.12-stable/hanja_dict.zip)
+- [미리 만든 사전 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.13-stable/hanja_dict.zip)
 - [공식 사전 받기](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## 모델 검토 (선택)
