@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · **繁體中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[下載 Web v2.0.14 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.14-stable/Korean-Web-Annotator-v2.0.14.zip) · [v2.0.14 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.14-stable)
+[下載 Web v2.0.15 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.15-stable/Korean-Web-Annotator-v2.0.15.zip) · [v2.0.15 Release](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.0.15-stable)
 
 在韓語網頁中顯示漢字詞與外來語的詞源標註，支援整頁、選取範圍，以及選用的大型語言模型審核。基本標註在瀏覽器內完成，不需要 API Key 或本機伺服器。
 
 ## 1. 安裝擴充功能
 
-1. 前往 [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.14-stable/Korean-Web-Annotator-v2.0.14.zip)，下載附件 **`Korean-Web-Annotator-v*.zip`**（完整安裝包），不要下載 GitHub 自動提供的 **Source code** ZIP。
+1. 前往 [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.15-stable/Korean-Web-Annotator-v2.0.15.zip)，下載附件 **`Korean-Web-Annotator-v*.zip`**（完整安裝包），不要下載 GitHub 自動提供的 **Source code** ZIP。
 2. 解壓縮。在 Chrome 開啟 `chrome://extensions`，啟用**開發人員模式**，點選**載入未封裝項目**，選擇含有 `manifest.json` 的資料夾。
 3. 手機可使用支援載入擴充功能的瀏覽器（例如 Quetta）匯入解壓縮的擴充功能。
 
@@ -55,4 +55,4 @@ python python/backend/upstream/scripts/import_dictionary.py "詞典.zip"
 - **更新後仍有舊錯誤：** 在 `chrome://extensions` 重新載入擴充功能，再重新整理原網頁。
 - **手動審核批次未完成：** 保持目前網頁開啟，逐批提交並驗證 JSON；完成前不要重新整理頁面。
 
-[下載安裝包（Releases）](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.14-stable/hanja_dict.zip) · [隱私政策](PRIVACY.md) · [第三方聲明](../../packages/shared/THIRD_PARTY_NOTICES.md)
+[下載安裝包（Releases）](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.15-stable/hanja_dict.zip) · [隱私政策](PRIVACY.md) · [第三方聲明](../../packages/shared/THIRD_PARTY_NOTICES.md)
