@@ -1,0 +1,30 @@
+name: Archive previous receipts releases
+on:
+  push:
+    branches: [maintenance/archive-pre-receipts]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: startsWith(github.event.head_commit.message, 'Archive previous receipts releases')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify replacements and archive only previous versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > releases.json
+          jq -e 'any(.[]; .id==497875785 and .tag_name=="web-v2.0.12-stable" and .draft==false and .prerelease==false and .target_commitish=="d59b0ed1c3ee581615b6748ea1c3fb51deef193e" and ([.assets[].id]|sort)==[943576802,943576804,943576805])' releases.json
+          jq -e 'any(.[]; .id==497875567 and .tag_name=="srt-v2.0.6" and .draft==false and .prerelease==false and .target_commitish=="d59b0ed1c3ee581615b6748ea1c3fb51deef193e" and ([.assets[].id]|sort)==[943575595,943575597])' releases.json
+          jq -e 'any(.[]; .id==497875386 and .tag_name=="epub-v2.0.6" and .draft==false and .prerelease==false and .target_commitish=="d59b0ed1c3ee581615b6748ea1c3fb51deef193e" and ([.assets[].id]|sort)==[943574706,943574708])' releases.json
+          jq -e 'any(.[]; .id==497877593 and .tag_name=="web-v2.0.21" and .draft==false and .prerelease==true and .target_commitish=="4c12b3f77febdff9d9acb0474c3cbb648dcd2531" and ([.assets[].id]|sort)==[943586587,943586588,943586590])' releases.json
+          jq -e 'any(.[]; .id==497853932 and .tag_name=="web-v2.0.11-stable" and .draft==false and .prerelease==false and .target_commitish=="38798346c78169b4549dc399c5286d9b96dfdf6f" and ([.assets[].id]|sort)==[943461100,943461102,943461108])' releases.json
+          jq -e 'any(.[]; .id==497853658 and .tag_name=="srt-v2.0.5" and .draft==false and .prerelease==false and .target_commitish=="38798346c78169b4549dc399c5286d9b96dfdf6f" and ([.assets[].id]|sort)==[943459792,943459793])' releases.json
+          jq -e 'any(.[]; .id==497853240 and .tag_name=="epub-v2.0.5" and .draft==false and .prerelease==false and .target_commitish=="38798346c78169b4549dc399c5286d9b96dfdf6f" and ([.assets[].id]|sort)==[943457791,943457794])' releases.json
+          jq -e 'any(.[]; .id==497858148 and .tag_name=="web-v2.0.20" and .draft==false and .prerelease==true and .target_commitish=="92a544cc55169f2fa1387cfa26e5e475b21658ea" and ([.assets[].id]|sort)==[943483848,943483849,943483851])' releases.json
+          gh api --method PATCH "$api/497853932" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497853658" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497853240" -F draft=true --jq '.draft' | grep -x true
+          gh api --method PATCH "$api/497858148" -F draft=true --jq '.draft' | grep -x true
