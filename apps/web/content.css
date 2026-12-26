@@ -130,28 +130,13 @@ html[data-kra-loanword-display="hover"] ruby.kra-ruby[data-kra-type="loanword"][
 html[data-kra-loanword-display="never"][data-kra-copy-mode="annotation"] ruby.kra-ruby[data-kra-type="loanword"],
 html[data-kra-loanword-display="hover"][data-kra-copy-mode="annotation"] ruby.kra-ruby[data-kra-type="loanword"] { user-select: text !important; }
 
-/* Fallback for a measured collision. The anonymous base text occupies row 1
-   so the inline grid shares its baseline with surrounding prose. Row 2 lets
-   the reading contribute its width; move it into the reserved top padding. */
-html:not([data-kra-hangul-display="never"],[data-kra-hangul-display="hover"]) [data-kra-reading-stack] > ruby.kra-ruby[kra-annotated][data-kra-type="hanja"],
-html:not([data-kra-loanword-display="never"],[data-kra-loanword-display="hover"]) [data-kra-reading-stack] > ruby.kra-ruby[kra-annotated][data-kra-type="loanword"] {
-  display: inline-grid !important;
-  grid-template-columns: max-content !important;
-  grid-template-rows: 1.35em 0 !important;
-  padding-top: calc(1.35em * var(--kra-reading-scale, .75)) !important;
-  line-height: 1.35 !important;
-  vertical-align: baseline !important;
-  text-align: center !important;
-  white-space: nowrap !important;
+/* Rebuild only the affected native ruby lines. Never turn readings into
+   grid items: that changes line metrics and propagates base decorations. */
+[data-kra-reading-refresh] > ruby.kra-ruby[kra-annotated] > rt.kra-annotation {
+  display: none !important;
 }
-html:not([data-kra-hangul-display="never"],[data-kra-hangul-display="hover"]) [data-kra-reading-stack] > ruby.kra-ruby[kra-annotated][data-kra-type="hanja"] > rt.kra-annotation,
-html:not([data-kra-loanword-display="never"],[data-kra-loanword-display="hover"]) [data-kra-reading-stack] > ruby.kra-ruby[kra-annotated][data-kra-type="loanword"] > rt.kra-annotation {
-  display: block !important;
-  grid-area: 2 / 1 !important;
-  align-self: end !important;
-  position: relative !important;
-  inset: auto auto calc(1.35em / var(--kra-reading-scale, .75)) auto !important;
-  line-height: 1.35 !important;
-  text-align: center !important;
+[data-kra-native-reading] > ruby.kra-ruby[kra-annotated] > rt.kra-annotation {
+  position: static !important;
+  inset: auto !important;
   transform: none !important;
 }

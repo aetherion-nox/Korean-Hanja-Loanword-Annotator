@@ -396,16 +396,30 @@
       const blocks=checkAllReadings?null:new Set(dirtyReadingBlocks);
       dirtyReadingBlocks.clear();
       checkAllReadings=false;
-      // Keep inserted nodes byte-identical for undo, redo and recovery.
-      // Reserve a real reading row only in parents with measured collisions.
-      let changed=false;
-      for(const parent of measureReadingCollisions(blocks)){
-        if(parent&&!parent.hasAttribute('data-kra-reading-stack')){
-          parent.setAttribute('data-kra-reading-stack','');
-          changed=true;
-        }
+      // A temporary local hide/show invalidates Blink's line boxes without
+      // changing the ruby nodes, font metrics, underline scope or stored modes.
+      const parents=measureReadingCollisions(blocks);
+      if(!parents.size)return;
+      const root=document.documentElement,x=window.scrollX,y=window.scrollY;
+      try{
+        for(const parent of parents)parent.setAttribute('data-kra-reading-refresh','');
+        void root.offsetHeight;
+      }finally{
+        for(const parent of parents)parent.removeAttribute('data-kra-reading-refresh');
       }
-      if(changed)requestAnimationFrame(()=>{
+      if(window.scrollX!==x||window.scrollY!==y)
+        window.scrollTo({left:x,top:y,behavior:'instant'});
+      // Only a persistent positioning conflict needs a CSS override. Keep
+      // native ruby-text and let the browser place the reading over the base.
+      for(const parent of measureReadingCollisions(blocks)){
+        if(!parents.has(parent)||parent.hasAttribute('data-kra-native-reading'))continue;
+        const readings=parent.querySelectorAll(':scope > '+OWN_RUBY+' > rt.kra-annotation');
+        if([...readings].some(rt=>{
+          const css=getComputedStyle(rt);
+          return css.position!=='static'||css.transform!=='none';
+        }))parent.setAttribute('data-kra-native-reading','');
+      }
+      requestAnimationFrame(()=>{
         const remaining=measureReadingCollisions(blocks).size;
         if(remaining&&typeof addDiagnostic==='function')
           addDiagnostic({stage:'reading-layout',level:'warning',message:'局部重排后仍检测到注音重叠，涉及 '+remaining+' 个容器。'});
@@ -557,7 +571,6 @@
       const percent=(v,min,max,fallback)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v))):fallback;
       const size=percent(a?.size,25,150,75);
       document.documentElement.style.setProperty('--kra-annotation-size',size+'%');
-      document.documentElement.style.setProperty('--kra-reading-scale',String(size/100));
       document.documentElement.style.setProperty('--kra-annotation-opacity',String(percent(a?.opacity,0,100,100)/100));
       document.documentElement.setAttribute('data-kra-experimental-underline',['always','hover','never'].includes(a?.experimentalUnderline)?a.experimentalUnderline:'always');
       const display=['always','hover','never'].includes(a?.hangulDisplay)?a.hangulDisplay:'always';
@@ -2841,7 +2854,7 @@
     // open Shadow DOM. The tab coordinator calls every accessible frame.
     let removed=0;
     for(const root of openTextRoots())for(const ruby of root.querySelectorAll(OWN_RUBY)){
-      ruby.parentElement?.removeAttribute('data-kra-reading-stack');
+      ruby.parentElement?.removeAttribute('data-kra-native-reading');
       ruby.replaceWith(document.createTextNode(ruby.dataset.kraOriginal||''));removed++;
     }
     status('已还原', 0);
@@ -2897,8 +2910,8 @@
     if(!changed&&!operation.recoveryBefore?.size)
       return {ok:false,error:'网页已经替换了此步骤涉及的节点；无法安全撤销。'};
     for(const {parent} of operation){
-      if(parent?.hasAttribute?.('data-kra-reading-stack')&&!parent.querySelector(':scope > '+OWN_RUBY))
-        parent.removeAttribute('data-kra-reading-stack');
+      if(parent?.hasAttribute?.('data-kra-native-reading')&&!parent.querySelector(':scope > '+OWN_RUBY))
+        parent.removeAttribute('data-kra-native-reading');
     }
     history.pop();redoStack.push(operation);
     configureRecovery();
