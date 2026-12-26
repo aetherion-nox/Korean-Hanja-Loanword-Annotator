@@ -21,7 +21,7 @@
 
 ## 词典
 
-在扩展弹窗打开「词典 / API 设置」。下载 [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.13-stable/hanja_dict.zip)，解压后导入 DB；也可以直接导入[韩国国立国语院官方 JSON 词典 ZIP](https://krdict.korean.go.kr/download/downloadPopup)。常规本地标注不需要 API。
+在扩展弹窗打开「词典 / API 设置」。下载 [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.14-stable/hanja_dict.zip)，解压后导入 DB；也可以直接导入[韩国国立国语院官方 JSON 词典 ZIP](https://krdict.korean.go.kr/download/downloadPopup)。常规本地标注不需要 API。
 
 ## 使用
 
