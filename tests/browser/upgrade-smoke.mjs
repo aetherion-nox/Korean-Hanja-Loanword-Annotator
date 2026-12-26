@@ -186,8 +186,7 @@ try{
    await panel.close();
    console.log('PASS independent loanword origin visibility: default, no-gap hidden, hover and touch, live update');
   }
-  // Exercise the packaged geometry check in Chromium, including a delayed
-  // offscreen row. Position one reading over the preceding line on purpose.
+  // Assert actual text geometry after repair, not just style mutations.
   const layout=await context.newPage();
   capture(layout);
   await layout.setViewportSize({width:390,height:640});
@@ -196,27 +195,72 @@ try{
   const script=await readFile(join(installed,'content.js'),'utf8');
   const helpers=script.slice(script.indexOf('function readingBaseRects('),script.indexOf('function readingContains('));
   await layout.addScriptTag({content:"const BLOCK_TAGS='p', OWN_RUBY='ruby[kra-annotated]';"+helpers});
-  await layout.evaluate(()=>{
-   const row=(id,overlap,type='hanja')=>'<p style="position:relative;font:22px/2 sans-serif">일본 部品의 國際 競爭力이<br>'+
-    '<ruby class="kra-ruby" kra-annotated="true" data-kra-type="'+type+'">診斷<rt id="'+id+'" class="kra-annotation"'+
-    (overlap?' style="position:absolute;left:0;top:0"':'')+'>진단</rt></ruby>했다.</p>';
-   document.body.innerHTML=row('normal',false)+row('overlap',true)+row('hidden',true,'loanword')+
-     '<div style="height:1200px"></div>'+row('later',true);
-   window.before=document.body.innerHTML;
-   window.touched=[];
-   new MutationObserver(records=>{
-    for(const {target} of records)if(!window.touched.includes(target.id))window.touched.push(target.id);
-   }).observe(document.body,{attributes:true,attributeFilter:['style'],subtree:true});
-   checkReadingLayout([{inserted:document.querySelectorAll('ruby')}]);
+  const initial=await layout.evaluate(()=>{
+    const row=(id,overlap,type='hanja')=>'<p style="position:relative;font:22px/1.4 sans-serif"><span>일본 部品의 國際 競爭力이</span><br>'+
+      '<ruby class="kra-ruby" kra-annotated="true" data-kra-type="'+type+'">診斷<rt id="'+id+'" class="kra-annotation"'+
+      (overlap?' style="position:absolute;left:0;top:0"':'')+'>진단</rt></ruby>했다.</p>';
+    document.body.innerHTML=row('normal',false)+row('overlap',true)+row('hidden',true,'loanword')+
+      row('delayed',false)+'<div style="height:1200px"></div>'+row('later',true);
+    window.geometry=id=>{
+      const rt=document.getElementById(id),ruby=rt.parentElement;
+      const rect=node=>{const r=document.createRange();r.selectNodeContents(node);return r.getBoundingClientRect()};
+      const top=rect(ruby.parentElement.querySelector('span')),reading=rect(rt),base=rect(ruby.firstChild);
+      return {gap:reading.top-top.bottom,baseGap:base.top-reading.bottom,width:reading.width,
+        centre:Math.abs(reading.left+reading.width/2-base.left-base.width/2)};
+    };
+    window.before=[...document.querySelectorAll('ruby')].map(r=>r.outerHTML);
+    const initial=geometry('overlap');
+    checkReadingLayout([{inserted:document.querySelectorAll('ruby')}]);
+    return initial;
   });
-  await layout.waitForFunction(()=>window.touched.includes('overlap'),null,{timeout:5000});
-  assert.deepEqual(await layout.evaluate(()=>window.touched),['overlap']);
+  assert.ok(initial.gap<-5,JSON.stringify(initial));
+  const checkRow=async id=>{
+    await layout.waitForFunction(id=>document.getElementById(id).closest('[data-kra-reading-stack]'),id,{timeout:5000});
+    const g=await layout.evaluate(id=>geometry(id),id);
+    assert.ok(g.gap>=-2&&g.baseGap>=-3&&g.width>0&&g.centre<2,id+JSON.stringify(g));
+    console.log('PASS measured reading position',id,JSON.stringify(g));
+  };
+  await checkRow('overlap');
+  await layout.evaluate(()=>{
+    const rt=document.getElementById('delayed');
+    rt.style='position:absolute;left:0;top:0';
+    window.before[3]=rt.parentElement.outerHTML;
+  });
+  await checkRow('delayed');
   await layout.locator('ruby').last().scrollIntoViewIfNeeded();
-  await layout.waitForFunction(()=>window.touched.includes('later'),null,{timeout:5000});
-  assert.deepEqual(await layout.evaluate(()=>window.touched),['overlap','later']);
-  assert.ok(await layout.evaluate(()=>document.body.innerHTML===window.before));
+  await checkRow('later');
+  await layout.setViewportSize({width:360,height:640});
+  await checkRow('later');
+  assert.equal(await layout.locator('[data-kra-reading-stack]').count(),3);
+  assert.equal(await layout.locator('#hidden').isVisible(),false);
+  assert.equal(await layout.locator('html').getAttribute('data-kra-hangul-display'),'always');
+  assert.equal(await layout.locator('html').getAttribute('data-kra-loanword-display'),'never');
+  assert.ok(await layout.evaluate(()=>[...document.querySelectorAll('ruby')].every((r,i)=>r.outerHTML===window.before[i])));
+  // Model the three adjacent collisions in a narrow, densely annotated article.
+  await layout.evaluate(()=>{
+    const p=document.createElement('p');
+    p.style='position:relative;font:20px/1.4 sans-serif';
+    const pair=(base,rt,left)=>'<ruby class="kra-ruby" kra-annotated="true" data-kra-type="hanja">'+base+
+      '<rt id="'+rt+'" class="kra-annotation" style="position:absolute;left:'+left+'px;top:0">'+rt+'</rt></ruby>';
+    p.innerHTML='<span>競爭力이 뿌리째 흔들리고 있다는</span><br>오랜 '+pair('競爭','경쟁',44)+' '+
+      pair('關係','관계',92)+'였던 두 '+pair('企業','기업',185)+'을';
+    document.body.append(p);
+    window.scrollTo(0,document.documentElement.scrollHeight);
+    checkReadingLayout([{inserted:p.querySelectorAll('ruby')}]);
+  });
+  for(const id of ['경쟁','관계','기업'])await checkRow(id);
+  const scrollDelta=await layout.evaluate(async()=>{
+    window.scrollTo(0,document.documentElement.scrollHeight);
+    const y=window.scrollY;
+    resetReadingLines();
+    await new Promise(requestAnimationFrame);
+    return Math.abs(window.scrollY-y);
+  });
+  assert.ok(scrollDelta<2,'Reading reset moved the page by '+scrollDelta+'px');
+  await layout.evaluate(()=>document.documentElement.setAttribute('data-kra-hangul-display','hover'));
+  assert.equal(await layout.locator('#later').isVisible(),false);
+  assert.notEqual(await layout.locator('#later').evaluate(rt=>getComputedStyle(rt.parentElement).display),'inline-grid');
   await layout.close();
-  console.log('PASS reading collision reflow: visible and scrolled, untouched normal/hidden readings, exact DOM restoration');
  }else if(product==='epub'){
   await tab.goto(`chrome-extension://${migrated.id}/epub.html`);
   await tab.locator('#historyTab').click();
