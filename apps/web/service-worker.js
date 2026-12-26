@@ -916,7 +916,18 @@ async function recoverMergedManualBatch(tabId,message){
 async function handleAnnotateBatch(message){
  const final=new Map();let stats;
  const forceRegenerate=await cacheBypassEnabled(message.forceRegenerate);
- await runStreamingAnnotation({...message,forceRegenerate},event=>{stats=event.stats;if(event.type==='RESULTS')for(const r of event.results)final.set(r.id,[...(final.get(r.id)||[]),...r.annotations]);});
+ // WSD publishes cumulative snapshots for a paragraph spanning multiple
+ // microbatches. Keep its dictionary layer and replace just the model layer.
+ const dictionary=new Map();
+ await runStreamingAnnotation({...message,forceRegenerate},event=>{
+  stats=event.stats;
+  if(event.type!=='RESULTS')return;
+  for(const r of event.results){
+   if(event.localScorer&&event.source==='local')dictionary.set(r.id,r.annotations);
+   const base=event.localScorer&&event.replaceModel?dictionary:final;
+   final.set(r.id,[...(base.get(r.id)||[]),...r.annotations]);
+  }
+ });
  return {results:Array.from(final,([id,annotations])=>({id,annotations})),stats};
 }
 function handleStreamingPort(port){

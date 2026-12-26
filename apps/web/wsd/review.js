@@ -30,7 +30,7 @@ export function wsdOutput(post,settings,message){
   const results=event.results.map(row=>({...row,annotations:row.annotations.filter(a=>
    modes[a.type]===true&&(!strict||event.source!=='local'||
       a.evidence_source==='inline_hanja_parentheses'))}));
-  return post({...event,results});
+  return post({...event,results,localScorer:true});
  };
 }
 export function candidates(target,config={}){

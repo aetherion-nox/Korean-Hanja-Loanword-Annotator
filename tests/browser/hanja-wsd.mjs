@@ -114,6 +114,18 @@ try{
  for(const r of direct){assert.ok(r.ok,r.error);assert.ok(r.types.every(t=>['hanja','loanword'].includes(t)));}
  assert.ok(direct[0].count>0);
  assert.equal(direct[1].count,0);
+ // An aggregate request must contain each annotated span exactly once,
+ // even though the local model streams cumulative paragraph snapshots.
+ const long=await page.evaluate(async text=>{
+  const r=await chrome.runtime.sendMessage({type:'ANNOTATE_BATCH',operationId:crypto.randomUUID(),
+   sentences:[{id:'long',text}],modes:{hanja:true,loanword:true},forceRegenerate:true});
+  return {ok:r.ok,error:r.error,accepted:r.stats?.model_accepted,
+   spans:r.results?.[0].annotations.map(a=>[a.start,a.end])};
+ },Array(12).fill(lines[3]).join(' '));
+ assert.ok(long.ok,long.error);
+ assert.ok(long.accepted>16&&long.spans.length>0,JSON.stringify(long));
+ assert.equal(new Set(long.spans.map(String)).size,long.spans.length);
+ await page.evaluate(()=>chrome.storage.local.set({progressiveAnnotation:true}));
  const tab=await ctx.newPage();
  await tab.route('http://127.0.0.1:16999/',r=>r.fulfill({contentType:'text/html; charset=utf-8',
    body:'<!doctype html><html lang="ko"><body><article>'+lines.map(x=>'<p>'+x+'</p>').join('')+'</article></body></html>'}));
