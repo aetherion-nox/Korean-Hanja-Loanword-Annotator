@@ -253,6 +253,7 @@
         const original=document.createTextNode(a.surface);
         for(let i=a.operation.length-1;i>=0;i--)if(a.operation[i].inserted.every(n=>!n.isConnected))a.operation.splice(i,1);
         a.operation.push({parent,original,originalSnapshot:original.cloneNode(true),inserted:[ruby],snapshots:[ruby.cloneNode(true)]});
+        if(typeof IntersectionObserver==='function')checkReadingLayout([a.operation.at(-1)],false);
       }
     }
   }
@@ -313,61 +314,106 @@
     }
     return result.length?result:[...ruby.getClientRects()];
   }
-  // A streamed update can leave Chromium painting a reading on the previous
-  // line. Check only the rubies from this operation as they approach the viewport.
-  let readingLayoutObserver;
-  function checkReadingLayout(operation){
-    readingLayoutObserver??=new IntersectionObserver((entries,observer)=>{
-      const collisions=[],cache=new Map(),range=document.createRange();
-      for(const {target:ruby,isIntersecting} of entries){
-        if(!isIntersecting&&ruby.isConnected)continue;
-        observer.unobserve(ruby);
-        if(!ruby.isConnected)continue;
-        const rt=ruby.querySelector(':scope > rt.kra-annotation');
-        if(!rt||!rt.getClientRects().length)continue;
-        range.selectNodeContents(rt);
-        const reading=range.getBoundingClientRect();
-        if(!reading.width||!reading.height)continue;
-        const base=readingBaseRects(ruby)[0];
-        if(!base||reading.top>=base.top||getComputedStyle(ruby).writingMode!=='horizontal-tb')continue;
-        const block=ruby.closest(BLOCK_TAGS+',div,section,article,main')||ruby.parentElement;
-        if(!block)continue;
-        const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
-        walker.currentNode=ruby;
-        // Bound the search even in dense runs of adjacent annotations.
-        for(let i=0;i<64;i++){
-          const node=walker.previousNode();
-          if(!node)break;
-          if(node.parentElement?.closest('rt,rp')||!node.data.trim())continue;
-          if(!cache.has(node)){
-            range.selectNodeContents(node);
-            cache.set(node,Array.from(range.getClientRects()));
-          }
-          const rects=cache.get(node);
-          // Font boxes include empty leading. Require substantial intersection
-          // with a higher line, not a touching edge or the ruby's own baseline.
-          if(rects.some(r=>r.bottom<=base.top+base.height*.3&&
-            Math.min(r.right,reading.right)-Math.max(r.left,reading.left)>1&&
-            Math.min(r.bottom,reading.bottom)-Math.max(r.top,reading.top)>.4*Math.min(r.height,reading.height))){
-            collisions.push(rt);break;
-          }
-          if(rects.length&&rects.at(-1).bottom<reading.top)break;
+  // Blink can retain a stale line box after streamed updates. Rebuild it once
+  // using the same selectors as the display controls, without a settings write.
+  let readingLayoutObserver,readingResetFrame,readingCheckFrame,readingFollowup;
+  const nearbyReadings=new Set();
+  function resetReadingLines(){
+    readingResetFrame=0;
+    const root=document.documentElement;
+    const attrs=['data-kra-hangul-display','data-kra-loanword-display']
+      .map(key=>[key,root.getAttribute(key)]).filter(([,v])=>v===null||v==='always');
+    if(!attrs.length)return;
+    try{
+      for(const [key] of attrs)root.setAttribute(key,'never');
+      void root.offsetHeight;
+    }finally{
+      for(const [key,value] of attrs){
+        if(value===null)root.removeAttribute(key);
+        else root.setAttribute(key,value);
+      }
+    }
+    scheduleReadingCheck();
+  }
+  function measureReadingCollisions(){
+    const collisions=new Set(),cache=new Map(),range=document.createRange();
+    for(const ruby of nearbyReadings){
+      if(!ruby.isConnected){nearbyReadings.delete(ruby);continue;}
+      const rt=ruby.querySelector(':scope > rt.kra-annotation');
+      if(!rt||!rt.getClientRects().length)continue;
+      range.selectNodeContents(rt);
+      const reading=range.getBoundingClientRect();
+      if(!reading.width||!reading.height)continue;
+      const base=readingBaseRects(ruby)[0];
+      if(!base||reading.top>=base.top||getComputedStyle(ruby).writingMode!=='horizontal-tb')continue;
+      const block=ruby.closest(BLOCK_TAGS+',div,section,article,main')||ruby.parentElement;
+      if(!block)continue;
+      const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+      walker.currentNode=ruby;
+      for(let i=0;i<64;i++){
+        const node=walker.previousNode();
+        if(!node)break;
+        if(node.parentElement?.closest('rt,rp')||!node.data.trim())continue;
+        if(!cache.has(node)){
+          range.selectNodeContents(node);
+          cache.set(node,Array.from(range.getClientRects()));
+        }
+        const rects=cache.get(node);
+        // Compare line centres so tight leading cannot hide the line above.
+        if(rects.some(r=>base.top+base.height/2-r.top-r.height/2>.55*base.height&&
+          Math.min(r.right,reading.right)-Math.max(r.left,reading.left)>1&&
+          Math.min(r.bottom,reading.bottom)-Math.max(r.top,reading.top)>.30*Math.min(r.height,reading.height))){
+          collisions.add(ruby.parentElement);break;
+        }
+        if(rects.length&&rects.at(-1).bottom<reading.top)break;
+      }
+    }
+    return collisions;
+  }
+  function scheduleReadingCheck(){
+    if(readingCheckFrame||!nearbyReadings.size)return;
+    readingCheckFrame=requestAnimationFrame(()=>{
+      readingCheckFrame=0;
+      // Keep inserted nodes byte-identical for undo, redo and recovery.
+      // Reserve a real reading row only in parents with measured collisions.
+      let changed=false;
+      for(const parent of measureReadingCollisions()){
+        if(parent&&!parent.hasAttribute('data-kra-reading-stack')){
+          parent.setAttribute('data-kra-reading-stack','');
+          changed=true;
         }
       }
-      if(!collisions.length)return;
-      // One synchronous layout flush per batch. Restore exact attributes
-      // before paint so history snapshots and the user's modes stay valid.
-      const original=collisions.map(rt=>rt.getAttribute('style'));
-      try{
-        for(const rt of collisions)rt.style.setProperty('display','none','important');
-        void collisions[0].offsetHeight;
-      }finally{
-        collisions.forEach((rt,i)=>original[i]===null?rt.removeAttribute('style'):rt.setAttribute('style',original[i]));
-      }
-    },{rootMargin:'200px 0px'});
-    for(const record of operation)for(const node of record.inserted||[]){
-      if(node.isConnected&&node.matches?.(OWN_RUBY))readingLayoutObserver.observe(node);
+      if(changed)requestAnimationFrame(()=>{
+        const remaining=measureReadingCollisions().size;
+        if(remaining&&typeof addDiagnostic==='function')
+          addDiagnostic({stage:'reading-layout',level:'warning',message:'局部重排后仍检测到注音重叠，涉及 '+remaining+' 个容器。'});
+      });
+    });
+  }
+  function checkReadingLayout(operation,reset=true){
+    if(!readingLayoutObserver){
+      readingLayoutObserver=new IntersectionObserver((entries,observer)=>{
+        for(const {target,isIntersecting} of entries){
+          if(!target.isConnected)observer.unobserve(target);
+          if(isIntersecting&&target.isConnected)nearbyReadings.add(target);
+          else nearbyReadings.delete(target);
+        }
+        scheduleReadingCheck();
+      },{rootMargin:'200px 0px'});
+      document.fonts?.addEventListener('loadingdone',scheduleReadingCheck);
+      window.addEventListener('resize',scheduleReadingCheck,{passive:true});
     }
+    let added=false;
+    for(const record of operation)for(const node of record.inserted||[]){
+      if(node.isConnected&&node.matches?.(OWN_RUBY)){
+        readingLayoutObserver.observe(node);
+        added=true;
+      }
+    }
+    if(!added)return;
+    if(reset&&!readingResetFrame)readingResetFrame=requestAnimationFrame(resetReadingLines);
+    clearTimeout(readingFollowup);
+    readingFollowup=setTimeout(scheduleReadingCheck,450);
   }
 
   function readingContains(rects,x,y){
@@ -464,7 +510,9 @@
     if(Object.hasOwn(settings,'annotationAppearance')){
       const a=settings.annotationAppearance;
       const percent=(v,min,max,fallback)=>typeof v==='number'&&Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v))):fallback;
-      document.documentElement.style.setProperty('--kra-annotation-size',percent(a?.size,25,150,75)+'%');
+      const size=percent(a?.size,25,150,75);
+      document.documentElement.style.setProperty('--kra-annotation-size',size+'%');
+      document.documentElement.style.setProperty('--kra-reading-scale',String(size/100));
       document.documentElement.style.setProperty('--kra-annotation-opacity',String(percent(a?.opacity,0,100,100)/100));
       document.documentElement.setAttribute('data-kra-experimental-underline',['always','hover','never'].includes(a?.experimentalUnderline)?a.experimentalUnderline:'always');
       const display=['always','hover','never'].includes(a?.hangulDisplay)?a.hangulDisplay:'always';
@@ -2725,7 +2773,7 @@
     configureRecovery();
     try { task.port.disconnect(); } catch {}
     if(completed&&task.operation?.length&&typeof IntersectionObserver==='function')
-      checkReadingLayout(task.operation);
+      checkReadingLayout(task.operation,!task.startedAutomatically);
   }
 
   function cancelTask() {
@@ -2836,6 +2884,7 @@
     if(operation.recoveryAfter)for(const [block,after]of operation.recoveryAfter)
       if(recoveryBlocks.has(block))block.annotations=new Map(after);
     redoStack.pop();history.push(operation);
+    if(typeof IntersectionObserver==='function')checkReadingLayout(operation,false);
     configureRecovery();
     if(changed<operation.length)restoreKnownAnnotations();
     status('已重做一步标注',0);publishState();refreshTabHistoryCounter();
