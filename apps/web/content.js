@@ -317,7 +317,6 @@
   // line. Check only the rubies from this operation as they approach the viewport.
   let readingLayoutObserver;
   function checkReadingLayout(operation){
-    if(typeof IntersectionObserver!=='function'||!operation?.length)return;
     readingLayoutObserver??=new IntersectionObserver((entries,observer)=>{
       const collisions=[],cache=new Map(),range=document.createRange();
       for(const {target:ruby,isIntersecting} of entries){
@@ -2709,7 +2708,6 @@
     document.querySelector('.kra-review-continuation')?.remove();
     task.reconcile?.(preserveValidatedPreviews);
     task.finished = true;
-    if(completed)checkReadingLayout(task.operation);
     clearTimeout(task.manualTimer);task.manualSubmission=null;task.manualBackup=null;
     task.manualRequest=null;
     const manual=document.querySelector('.kra-manual-review');
@@ -2726,6 +2724,8 @@
     if (currentTask === task) currentTask = null;
     configureRecovery();
     try { task.port.disconnect(); } catch {}
+    if(completed&&task.operation?.length&&typeof IntersectionObserver==='function')
+      checkReadingLayout(task.operation);
   }
 
   function cancelTask() {
