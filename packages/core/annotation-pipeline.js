@@ -13,7 +13,7 @@ import {contextReviewBatches,normalizeBatchContextTier} from './batch-budget.js'
 import {compactDomAnnotations,shouldPublishPreview,createOrderedResultRelay} from './annotation-event.js';
 export const CACHE_KEY='kraDictionaryReviewCacheV1Alignment4';
 const compactReviewTargets=targets=>targets.map(({context,repair_context,...target})=>target);
-export async function runSentencePipeline(message,post,{signal,analyze=analyzeLocal,analyzeBatch=null,status=engineStatus,modelConfig,enabled=false,cache=new Map(),persist=async()=>{},personalDictionary={entries:[]},waitForReviewStart=null,waitForUnfinishedReview=null,continuationModelConfig=null}={}){
+export async function runSentencePipeline(message,post,{signal,analyze=analyzeLocal,analyzeBatch=null,status=engineStatus,localReview=null,modelConfig,enabled=false,cache=new Map(),persist=async()=>{},personalDictionary={entries:[]},waitForReviewStart=null,waitForUnfinishedReview=null,continuationModelConfig=null}={}){
  const sentences=message.sentences;
  // Used by the EPUB's two-phase workflow: do all local analysis/budgeting
  // before any manual prompt or API request is issued.
@@ -58,7 +58,11 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
  // Keep full context for the ordinary model, but do NOT mine it for Hanja.
  const context=message.context||sentences.map(s=>s.text).join('\n');
  const sessionGlossary=!maskedDictionary&&enabled&&modes.hanja?(message.epubBookSession===true&&Array.isArray(message.sessionHanjaSeed)?restoreSessionHanjaGlossary(message.sessionHanjaSeed):createSessionHanjaGlossary()):null;
- const work=[];
+ // Only a trusted adapter can supply this capability. Prepopulate the original
+ // neighbors for cache keys and article anchors, never for glossary learning.
+ const overlap=!!localReview?.candidateScorer && enabled && !smartSegmentation &&
+  !planOnly && !deferReview && !message.epubBookSession && !maskedDictionary;
+ const work=overlap?sentences.map(sentence=>({sentence})):[];
  const diagnostic=d=>emit('DIAGNOSTIC',{diagnostic:d});
  const dictionary=identity.dictionary_metadata||{};
  diagnostic({stage:'dictionary',level:'info',message:maskedDictionary?'已屏蔽词典义项；已导入主词典时仅在本地排除确定的固有词，其他目标由实验性模型独立补全。':dictionaryFree?(personalIndex.size?'当前使用自建词典与 Kiwi，未导入主词典。':'未导入外部词典：Kiwi 生成待审核词，由实验性 LLM 补全词源；本地不自动转换。'):'当前使用的本机词典与引擎。',detail:JSON.stringify({source_filename:dictionary.source_filename||'未知',data_version:dictionary.data_version||'未知',total_entries:dictionary.total_entries??'未知',total_senses:dictionary.total_senses??'未知',engine_version:identity.engine_version,dictionary_fingerprint:identity.dictionary_fingerprint})});
@@ -79,7 +83,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
    if(Number.isFinite(value))phaseTotals[stage]=(phaseTotals[stage]||0)+value;
  }
  async function prefetchBatch(start,progress){
-  if(!analyzeBatch||batchDisabled)return;
+  if(overlap||!analyzeBatch||batchDisabled)return;
   const upcoming=[];let chars=0;
   for(let j=start;j<sentences.length&&upcoming.length<MAX_BATCH_PARAGRAPHS;j++){
    const next=sentences[j];
@@ -136,6 +140,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
   // their normal, sequential source validation and progress steps finish.
   for(const next of upcoming)prefetched.set(next.id,byText.get(next.text));
  }
+ async function analyzeParagraphs(onReady){
  for(const sentence of sentences){
   const oneSentenceStarted=Date.now();
   signal?.throwIfAborted();
@@ -300,7 +305,12 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
     analysis={...analysis,targets:analysis.targets.map(t=>({...t,reference_context:sentence.referenceContext}))};
   }
   stats.experimental_hanja_audit_reviewable+=analysis.targets.filter(t=>t.experimental_hanja_audit===true).length;
-  work.push({sentence,analysis,localKey,repairs:[],sessionHanjaUsed});
+  const item={sentence,analysis,localKey,repairs:[],sessionHanjaUsed};
+  if(onReady){
+   const index=completedSentences-1;
+   work[index]=item;
+   await onReady(item,index);
+  }else work.push(item);
  }
  diagnostic({stage:'performance',level:'info',
   message:`本地分析汇总：${sentences.length} 段共耗时 ${Date.now()-localStageStarted}ms；最慢段 ${slowestSentenceId}（${slowestSentenceChars} 字符）${slowestSentenceMs}ms，缓存命中 ${stats.cacheHits}。`,
@@ -326,8 +336,11 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
   diagnostic({stage:'experimental-hanja-audit',level:stats.experimental_hanja_audit_filtered?'warning':'info',
    message:`汉字词实验审核目标：本地生成 ${stats.experimental_hanja_audit_generated}、本地校验保留 ${stats.experimental_hanja_audit_retained}、本地过滤 ${stats.experimental_hanja_audit_filtered}、后续流程可审核 ${stats.experimental_hanja_audit_reviewable}；外来语实验目标生成 ${stats.experimental_loanword_audit_generated}、保留 ${stats.experimental_loanword_audit_retained}。`});
  if(hasOriginalCounts)diagnostic({stage:'rules',level:'info',message:`原作者规则：自动转换 ${stats.upstream_converted}，歧义 ${stats.upstream_ambiguous}，未匹配 ${stats.upstream_no_match}；本地标注 ${stats.local_determined}，待审核 ${stats.pending}。`,detail:JSON.stringify({upstream_converted:stats.upstream_converted,upstream_ambiguous:stats.upstream_ambiguous,upstream_no_match:stats.upstream_no_match,upstream_kept:stats.upstream_kept,local_determined:stats.local_determined,pending:stats.pending,structural_rejections:stats.structural_rejections,rejected_options:stats.rejected_options,skipped_mixed:stats.skipped_mixed})});
+ }
+ if(!overlap)await analyzeParagraphs();
  let config;
- if(enabled && work.some(w=>w.analysis.targets.length)){
+ if(overlap)config=localReview;
+ else if(enabled && work.some(w=>w.analysis.targets.length)){
   try{config=await modelConfig();if(!config)throw Error('没有可用模型配置');}
   catch(error){config=null;diagnostic({stage:'configuration',level:'error',message:`模型配置不可用：${error.message}`});}
  }else diagnostic({stage:'skipped',level:'info',message:enabled?'没有待审核候选，本次无需调用模型。':'模型审核开关关闭，仅使用本地词典规则。'});
@@ -443,7 +456,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
  const articleLookup=config&&!bypassCache&&!maskedDictionary&&message.articleCacheIdentity ?
   createArticleReviewLookup(work,await articleCacheScope(message.articleCacheIdentity),cache):null;
  let mixedContinuation=false,modelCacheMisses=0,modelCacheRejected=0,articleCacheHits=0;
- for(const [index,item] of work.entries()){
+ async function prepareItem(item,index){
   const {analysis}=item;
   // Do not ask an ordinary (non-experimental) model to choose among null/no-conversion
   // and only native/nonconversion senses. Such targets cannot annotate
@@ -521,9 +534,37 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
      if(!planOnly)await publishModel(item);
     }
    }
-   if(item.result.unresolved.length){pending.push(item);progress.modelTotal+=item.result.unresolved.length;}
+   if(item.result.unresolved.length){
+    if(!overlap)pending.push(item);
+    progress.modelTotal+=item.result.unresolved.length;
+   }
   }
  }
+ if(overlap){
+  const controller=new AbortController();
+  const parent=signal;
+  const abort=()=>controller.abort(parent.reason);
+  parent?.addEventListener('abort',abort,{once:true});
+  if(parent?.aborted)abort();
+  signal=controller.signal;
+  const queue=createLocalReviewQueue({controller,scorer,diagnostic,config,stats,progress,publishModel,
+   reportProgress:()=>{if(completedSentences===totalSentences)reportProgress();}});
+  try{
+   await analyzeParagraphs(async(item,index)=>{
+    await prepareItem(item,index);
+    await queue.add(item);
+   });
+   await queue.drain();
+   diagnostic({stage:'performance',level:'info',message:'内置模型流水线完成',detail:JSON.stringify(queue.metrics)});
+  }catch(error){
+   controller.abort(error);
+   throw signal.reason;
+  }finally{
+   queue.close();
+   parent?.removeEventListener('abort',abort);
+   signal=parent;
+  }
+ }else for(const [index,item] of work.entries())await prepareItem(item,index);
  if(recoveredValid||recoveredRejected)diagnostic({stage:'epub-recovered-decisions',
   level:recoveredRejected?'warning':'info',
   message:'断线重建分析后重新校验已保存答案：恢复 '+recoveredValid+
@@ -1166,7 +1207,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
   }
   return totalAccepted;
  }
- if(config&&!config.manualReview&&config.discardInvalidReviewResults!==true&&
+ if(!scorer&&config&&!config.manualReview&&config.discardInvalidReviewResults!==true&&
     !modelPermanentFailure)await reviewRemainingTogether('api',false);
  if(config&&message.webUserContinuation===true&&
     typeof waitForUnfinishedReview==='function'&&typeof continuationModelConfig==='function'){
@@ -1309,4 +1350,81 @@ export function sentenceReviewBatches(items,context,{inputBytes=900000,maxTarget
   if(bytes(payload)+bytes(ownContext)>inputBytes)throw Error('单句审核内容超过上下文预算；请缩小选区。');
   return {items:group,context:bytes(payload)+bytes(context)<=inputBytes?context:ownContext};
  });
+}
+
+// One in-flight batch plus a bounded waiting batch. The first paragraph
+// starts the model immediately. Later arrivals share a short packing window.
+// Never split a target's options or join text across paragraph boundaries.
+function createLocalReviewQueue({controller,scorer,config,stats,progress,publishModel,reportProgress,diagnostic}){
+ const {signal}=controller;
+ const started=Date.now(),metrics={batches:0,targets:0,maxQueuedPairs:0};
+ let pending=[],pairs=0,active=null,timer=null,closed=false;
+ const limit=()=>metrics.batches?64:16;
+ async function score(rows){
+  const wire=rows.map(({item,target},i)=>({...target,target_id:'b0t'+i,
+   original_target_id:target.target_id,source_sentence_id:item.sentence.id}));
+  const owners=new Map(wire.map((target,i)=>[target.target_id,rows[i]]));
+  const response=await scorer.choose(wire,signal,diagnostic);
+  signal.throwIfAborted();
+  const result=validateChoices(wire,response,{...config,discardInvalidReviewResults:false});
+  if(result.unresolved.length||result.accepted.length!==rows.length)throw Error('Invalid candidate scorer output');
+  const touched=new Map();
+  for(const {target,option} of result.accepted){
+   const owner=owners.get(target.target_id);
+   if(!owner||owners.delete(target.target_id)===false)throw Error('Unknown local review owner');
+   const item=owner.item;
+   item.result.accepted.push({target:owner.target,option});
+   if(!touched.has(item))touched.set(item,new Set());
+   touched.get(item).add(owner.target);
+   stats.model_accepted++;
+   if(option.type==='keep')stats.model_keep++;
+   else if(option.type==='nonconversion')stats.model_nonconversion++;
+   else stats.model_conversion_choices++;
+  }
+  progress.modelCompleted+=rows.length;
+  reportProgress();
+  for(const [item,answered] of touched){
+   signal.throwIfAborted();
+   item.result.unresolved=item.result.unresolved.filter(t=>!answered.has(t));
+   await publishModel(item);
+   metrics.firstResultMs??=Date.now()-started;
+  }
+ }
+ function flush(){
+  clearTimeout(timer);timer=null;
+  if(active||!pending.length||closed||signal.aborted)return;
+  const rows=pending;
+  pending=[];pairs=0;
+  metrics.firstDispatchMs??=Date.now()-started;
+  metrics.batches++;metrics.targets+=rows.length;
+  active=score(rows).catch(error=>controller.abort(error)).finally(()=>{
+   active=null;
+   if(pending.length)flush();
+  });
+ }
+ return {
+  metrics,
+  async add(item){
+   signal.throwIfAborted();
+   for(const target of item.result.unresolved){
+    const cost=scorer.cost?.(target)??target.options.length;
+    if(pending.length&&pairs+cost>limit()){
+     if(active)await active;
+     signal.throwIfAborted();
+     flush();
+    }
+    pending.push({item,target});pairs+=cost;
+    metrics.maxQueuedPairs=Math.max(metrics.maxQueuedPairs,pairs);
+    if(pairs>=limit())flush();
+   }
+   if(!metrics.batches)flush();
+   else if(pending.length&&!active&&!timer)timer=setTimeout(flush,12);
+  },
+  async drain(){
+   flush();
+   while(active)await active;
+   signal.throwIfAborted();
+  },
+  close(){closed=true;clearTimeout(timer);}
+ };
 }

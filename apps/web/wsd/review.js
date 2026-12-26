@@ -106,22 +106,50 @@ async function score(backend,rows,signal){
 }
 export function wsdConfig(settings,run=score){
  const backend=settings.wsd;
+ // Per-operation score cache. Cache exact model inputs only, never transient
+ // choice IDs. A different context/order, run or model starts fresh.
+ const recent=new Map();
+ const prepared=new WeakMap();
+ function optionsFor(t){
+  if(!prepared.has(t))prepared.set(t,candidates(t,settings));
+  return prepared.get(t);
+ }
  return {provider:'hanja-wsd',model:'run6',manualReview:false,reviewPosFilter:settings.reviewPosFilter,
   candidateScorer:{
    cacheId:POLICY+'-'+backend,
-   eligible:(target)=>candidates(target,settings).length>0,
+   eligible:target=>optionsFor(target).length>0,
+   cost:target=>optionsFor(target).length,
    async choose(targets,signal,diagnostic){
     signal?.throwIfAborted();
-    const choices=targets.map(t=>candidates(t,settings));
+    const choices=targets.map(optionsFor);
     if(choices.some(c=>!c.length))throw Error('Hanja-WSD 候选已变化');
     const rows=targets.map((t,i)=>inputFor(t,choices[i]));
     const started=Date.now();
-    const {scores,device}=await run(backend,rows,signal);
-    signal?.throwIfAborted();
-    if(!Array.isArray(scores)||scores.length!==rows.length)throw Error('Hanja-WSD 返回数量不符');
+    const keys=rows.map(row=>JSON.stringify(row));
+    const unique=new Map();
+    const resolved=new Map();
+    keys.forEach((key,i)=>{
+     if(recent.has(key))resolved.set(key,recent.get(key));
+     else unique.set(key,rows[i]);
+    });
+    let device='任务内复用';
+    if(unique.size){
+     const response=await run(backend,[...unique.values()],signal);
+     signal?.throwIfAborted();
+     device=response.device;
+     if(!Array.isArray(response.scores)||response.scores.length!==unique.size)
+      throw Error('Hanja-WSD 返回数量不符');
+     let index=0;
+     for(const key of unique.keys())resolved.set(key,response.scores[index++]);
+    }
+    const scores=keys.map(key=>resolved.get(key));
     const results=targets.map((t,i)=>({t:t.target_id,c:pick(choices[i],scores[i])}));
+    for(const key of unique.keys()){
+     recent.set(key,resolved.get(key));
+     if(recent.size>512)recent.delete(recent.keys().next().value);
+    }
     diagnostic({stage:'hanja-wsd',level:'info',message:'Hanja-WSD Base · '+device+' · '+rows.length+' 词 / '+
-      choices.reduce((n,c)=>n+c.length,0)+' 个候选 · '+(Date.now()-started)+' ms · 保留原文 '+results.filter(r=>r.c===null).length+' 词'});
+      choices.reduce((n,c)=>n+c.length,0)+' 个候选 · 实算 '+unique.size+' 词 · '+(Date.now()-started)+' ms · 保留原文 '+results.filter(r=>r.c===null).length+' 词'});
     return {results};
    }
   }

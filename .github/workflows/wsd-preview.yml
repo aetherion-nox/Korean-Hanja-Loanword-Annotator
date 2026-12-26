@@ -8,6 +8,43 @@ concurrency:
   group: web-wsd-cold-start
   cancel-in-progress: true
 jobs:
+  # This Web preview predates the 2.0.7 EPUB/SRT manifests. Check the
+  # shared pipeline against their shipping source in isolated workspaces.
+  compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [epub, srt]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 049bf7354223048c3df1ba925c599c6f71c0755b
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: candidate
+          sparse-checkout: packages/core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the shared pipeline with the released sibling product
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ matrix.product }}
+        run: |
+          set -euo pipefail
+          cp candidate/packages/core/annotation-pipeline.js packages/core/
+          python3 scripts/release_inputs.py "$PRODUCT" "$RUNNER_TEMP/runtime.zip"
+          python3 scripts/build.py "$PRODUCT" --runtime "$RUNNER_TEMP/runtime.zip" --stage ".work/$PRODUCT"
+          cd ".work/$PRODUCT"
+          npm ci --no-audit --no-fund --ignore-scripts
+          find tests -name 'test_*.py' | sort | while IFS= read -r test; do
+            PYTHONPATH=python/browser-support python "$test"
+          done
+          node --test --test-concurrency=2 --test-timeout=120000 tests/*.test.mjs
   export:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -100,6 +137,15 @@ jobs:
           set -euo pipefail
           mv dist-dictionary.zip dist/hanja_dict.zip
           (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Web-2.2.1-local-pipeline
+          path: |
+            dist/Korean-Web-Annotator-v2.2.1.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - uses: actions/cache/save@v4
         with:
           key: web-release-${{ github.sha }}-${{ github.run_attempt }}

@@ -814,7 +814,8 @@ async function runModern(message,post,signal,manualSession,waitForUnfinishedRevi
   post=wsdOutput(post,config,message);
   cacheDiagnostic('Hanja-WSD 审核词典汉字词、外来语及混合词候选；单个或多个候选均可复核，判断不确定时保留原文。',{backend:config.wsd,reviewLocalConversions:config.reviewLocalConversions,reviewAll:!!(message.reviewAll||config.reviewAllCandidates)});
  }
- const modelConfig=()=>config.wsd?wsdConfig({...config,modes:message.modes}):reviewConfiguration(config.manualModelReview===true);
+ const localReview=config.wsd?wsdConfig({...config,modes:message.modes}):null;
+ const modelConfig=()=>localReview||reviewConfiguration(config.manualModelReview===true);
  // In built-in mode a failed local worker must never expose or invoke a cloud/manual fallback.
  const continuationModelConfig=config.wsd?null:mode=>reviewConfiguration(mode==='manual');
   const personalDictionary=await getPersonalDictionary();
@@ -826,7 +827,7 @@ async function runModern(message,post,signal,manualSession,waitForUnfinishedRevi
   const status=(signal,progress)=>engineStatus(signal,progress,{allowNoDictionary,maskDictionarySenses});
   const analyze=(text,modes,signal,progress)=>analyzeLocal(text,{...modes,allowNoDictionary,maskDictionarySenses},signal,progress);
   const analyzeBatch=(texts,modes,signal,progress)=>analyzeLocalBatch(texts,{...modes,allowNoDictionary,maskDictionarySenses},signal,progress);
-  return runSentencePipeline({...message,webUserContinuation:typeof waitForUnfinishedReview==='function',nameProtection:config.nameProtection,filterDictionaryPeople:config.filterDictionaryPeople,reviewPosFilter:config.reviewPosFilter,experimentalLoanwordAudit:config.enableModelReview===true&&config.experimentalLoanword===true,experimentalHanjaAudit:config.enableModelReview===true&&config.experimentalHanja===true,smartSegmentation:config.smartSegmentation,reviewAllCandidates:config.reviewAllCandidates,reviewLocalConversions:config.enableModelReview&&config.reviewLocalConversions},post,{signal,enabled:config.enableModelReview,modelConfig,status,analyze,analyzeBatch,cache,personalDictionary,waitForUnfinishedReview,continuationModelConfig,persist:async map=>{
+  return runSentencePipeline({...message,webUserContinuation:typeof waitForUnfinishedReview==='function',nameProtection:config.nameProtection,filterDictionaryPeople:config.filterDictionaryPeople,reviewPosFilter:config.reviewPosFilter,experimentalLoanwordAudit:config.enableModelReview===true&&config.experimentalLoanword===true,experimentalHanjaAudit:config.enableModelReview===true&&config.experimentalHanja===true,smartSegmentation:config.smartSegmentation,reviewAllCandidates:config.reviewAllCandidates,reviewLocalConversions:config.enableModelReview&&config.reviewLocalConversions},post,{signal,enabled:config.enableModelReview,localReview,modelConfig,status,analyze,analyzeBatch,cache,personalDictionary,waitForUnfinishedReview,continuationModelConfig,persist:async map=>{
    // Keep one paragraph string in the cache key; never persist that same
    // full text in every target as well. Target.context is rehydrated after
    // validateAnalysis() on a subsequent cache hit.
