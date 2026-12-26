@@ -20,7 +20,7 @@ class ReleaseBaselineTest(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch.dict(ri.os.environ, {"GITHUB_REPOSITORY":"owner/project"}):
             dest = Path(tmp) / "download.zip"
             def fake_download(argv, **_kwargs):
-                self.assertEqual(argv, ["gh", "release", "download", "web-v2.1.0-stable", "--repo", "owner/project",
+                self.assertEqual(argv, ["gh", "release", "download", "web-v2.1.1-stable", "--repo", "owner/project",
                                         "--pattern", "hanja_dict.zip", "--output", str(dest)])
                 dest.write_bytes(b"wrong content")
                 return subprocess.CompletedProcess(argv, 0)
