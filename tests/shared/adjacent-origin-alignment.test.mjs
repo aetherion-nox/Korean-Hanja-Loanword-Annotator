@@ -10,6 +10,7 @@ const target=surface=>({target_id:'t0',context:'앞 '+surface+' 뒤',start:2,end
 
 for(const [surface,c,parts] of [
  ['도요타자동차','Toyota自動車',[['도요타','Toyota'],['자동차','自動車']]],
+ ['도쿄대학','Tokyo大學',[['도쿄','Tokyo'],['대학','大學']]],
  ['니혼게이자이신문','Nihon Keizai新聞',[['니혼게이자이','Nihon Keizai'],['신문','新聞']]],
  ['요미우리신문','Yomiuri新聞',[['요미우리','Yomiuri'],['신문','新聞']]],
  ['스포츠동아','sports東亞',[['스포츠','sports'],['동아','東亞']]],
@@ -57,6 +58,7 @@ test('original experimental guidance is shared by API, manual and retry prompts'
    for(const prompt of [buildReviewInstructions(settings),buildManualPrompt(t.context,[t],'test',settings)]){
     assert.equal(prompt.split(rule).length,2);
     assert.match(prompt,/터부도→taboo도, 금기도→禁忌도, 재확인도→재確認도/);
+    assert.equal(prompt.includes("도쿄대학→Tokyo大學"),!!(mode.experimentalHanja&&mode.experimentalLoanword));
     assert.doesNotMatch(prompt,/Never use one part|Osaka城|New York市|Nihon Keizai|Yomiuri/);
    }
   }

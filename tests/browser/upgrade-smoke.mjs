@@ -186,6 +186,37 @@ try{
    await panel.close();
    console.log('PASS independent loanword origin visibility: default, no-gap hidden, hover and touch, live update');
   }
+  // Exercise the packaged geometry check in Chromium, including a delayed
+  // offscreen row. Position one reading over the preceding line on purpose.
+  const layout=await context.newPage();
+  capture(layout);
+  await layout.setViewportSize({width:390,height:640});
+  await layout.setContent('<html lang="ko" data-kra-hangul-display="always" data-kra-loanword-display="never"><body></body></html>');
+  await layout.addStyleTag({path:join(installed,'content.css')});
+  const script=await readFile(join(installed,'content.js'),'utf8');
+  const helpers=script.slice(script.indexOf('function readingBaseRects('),script.indexOf('function readingContains('));
+  await layout.addScriptTag({content:"const BLOCK_TAGS='p', OWN_RUBY='ruby[kra-annotated]';"+helpers});
+  await layout.evaluate(()=>{
+   const row=(id,overlap,type='hanja')=>'<p style="position:relative;font:22px/2 sans-serif">일본 部品의 國際 競爭力이<br>'+
+    '<ruby class="kra-ruby" kra-annotated="true" data-kra-type="'+type+'">診斷<rt id="'+id+'" class="kra-annotation"'+
+    (overlap?' style="position:absolute;left:0;top:0"':'')+'>진단</rt></ruby>했다.</p>';
+   document.body.innerHTML=row('normal',false)+row('overlap',true)+row('hidden',true,'loanword')+
+     '<div style="height:1200px"></div>'+row('later',true);
+   window.before=document.body.innerHTML;
+   window.touched=[];
+   new MutationObserver(records=>{
+    for(const {target} of records)if(!window.touched.includes(target.id))window.touched.push(target.id);
+   }).observe(document.body,{attributes:true,attributeFilter:['style'],subtree:true});
+   checkReadingLayout([{inserted:document.querySelectorAll('ruby')}]);
+  });
+  await layout.waitForFunction(()=>window.touched.includes('overlap'),null,{timeout:5000});
+  assert.deepEqual(await layout.evaluate(()=>window.touched),['overlap']);
+  await layout.locator('ruby').last().scrollIntoViewIfNeeded();
+  await layout.waitForFunction(()=>window.touched.includes('later'),null,{timeout:5000});
+  assert.deepEqual(await layout.evaluate(()=>window.touched),['overlap','later']);
+  assert.ok(await layout.evaluate(()=>document.body.innerHTML===window.before));
+  await layout.close();
+  console.log('PASS reading collision reflow: visible and scrolled, untouched normal/hidden readings, exact DOM restoration');
  }else if(product==='epub'){
   await tab.goto(`chrome-extension://${migrated.id}/epub.html`);
   await tab.locator('#historyTab').click();
