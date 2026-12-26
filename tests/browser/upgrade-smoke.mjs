@@ -197,7 +197,7 @@ try{
   await layout.addScriptTag({content:"const BLOCK_TAGS='p', OWN_RUBY='ruby[kra-annotated]';"+helpers});
   const initial=await layout.evaluate(()=>{
     const row=(id,overlap,type='hanja')=>'<p style="position:relative;font:22px/1.4 sans-serif"><span>일본 部品의 國際 競爭力이</span><br>'+
-      '<ruby class="kra-ruby" kra-annotated="true" data-kra-type="'+type+'">診斷<rt id="'+id+'" class="kra-annotation"'+
+      '<ruby class="kra-ruby" kra-annotated="true" data-kra-source="model-unverified" data-kra-type="'+type+'">診斷<rt id="'+id+'" class="kra-annotation"'+
       (overlap?' style="position:absolute;left:0;top:0"':'')+'>진단</rt></ruby>했다.</p>';
     document.body.innerHTML=row('normal',false)+row('overlap',true)+row('hidden',true,'loanword')+
       row('delayed',false)+'<div style="height:1200px"></div>'+row('later',true);
@@ -220,9 +220,14 @@ try{
   });
   assert.ok(initial.gap<-5,JSON.stringify(initial));
   const checkRow=async id=>{
-    await layout.waitForFunction(id=>document.getElementById(id).closest('[data-kra-reading-stack]'),id,{timeout:5000});
+    await layout.waitForFunction(id=>document.getElementById(id).closest('[data-kra-native-reading]'),id,{timeout:5000});
     const g=await layout.evaluate(id=>geometry(id),id);
-    assert.ok(g.gap>=-2&&g.baseGap>=-3&&g.width>0&&g.centre<2,id+JSON.stringify(g));
+    const normal=await layout.evaluate(()=>geometry('normal'));
+    assert.ok(g.gap>=-2&&g.width>0&&g.centre<2,id+JSON.stringify(g));
+    if(['overlap','delayed','later'].includes(id)){
+      for(const field of ['gap','baseGap','width'])
+        assert.ok(Math.abs(g[field]-normal[field])<=1,JSON.stringify({id,g,normal}));
+    }
     console.log('PASS measured reading position',id,JSON.stringify(g));
   };
   await checkRow('overlap');
@@ -239,11 +244,42 @@ try{
   await checkRow('later');
   await layout.setViewportSize({width:360,height:640});
   await checkRow('later');
-  assert.equal(await layout.locator('[data-kra-reading-stack]').count(),3);
+  assert.equal(await layout.locator('[data-kra-native-reading]').count(),3);
   assert.equal(await layout.locator('#hidden').isVisible(),false);
   assert.equal(await layout.locator('html').getAttribute('data-kra-hangul-display'),'always');
   assert.equal(await layout.locator('html').getAttribute('data-kra-loanword-display'),'never');
   assert.ok(await layout.evaluate(()=>[...document.querySelectorAll('ruby')].every((r,i)=>r.outerHTML===window.before[i])));
+  // Compare painted pixels with and without experimental underlining.
+  // Computed text-decoration on rt alone cannot detect propagated decorations.
+  const row=layout.locator('p').filter({has:layout.locator('#overlap')});
+  const withDots=await row.screenshot();
+  await layout.evaluate(()=>document.documentElement.setAttribute('data-kra-experimental-underline','never'));
+  const withoutDots=await row.screenshot();
+  const paint=await layout.evaluate(async images=>{
+    const p=document.getElementById('overlap').closest('p');
+    const text=document.createRange();text.selectNodeContents(p.querySelector('rt'));
+    const bottom=text.getBoundingClientRect().bottom-p.getBoundingClientRect().top;
+    text.selectNodeContents(p.querySelector('ruby').firstChild);
+    const base=text.getBoundingClientRect();
+    const split=base.top+base.height/2-p.getBoundingClientRect().top;
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+    const pixels=[];
+    for(const image of images){
+      const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(image),c=>c.charCodeAt(0))],{type:'image/png'}));
+      canvas.width=bitmap.width;canvas.height=bitmap.height;
+      ctx.drawImage(bitmap,0,0);
+      pixels.push(ctx.getImageData(0,0,canvas.width,canvas.height).data);
+    }
+    let above=0,below=0;
+    for(let i=0;i<pixels[0].length;i+=4){
+      if(Math.abs(pixels[0][i]-pixels[1][i])<10)continue;
+      if(Math.floor(i/4/canvas.width)<split)above++;else below++;
+    }
+    return {above,below,bottom,split};
+  },[withDots,withoutDots].map(image=>image.toString('base64')));
+  assert.ok(paint.above===0&&paint.below>0,JSON.stringify(paint));
+  console.log('PASS experimental underline only below the base',JSON.stringify(paint));
+  await layout.evaluate(()=>document.documentElement.removeAttribute('data-kra-experimental-underline'));
   // Model the three adjacent collisions in a narrow, densely annotated article.
   await layout.evaluate(()=>{
     const p=document.createElement('p');
