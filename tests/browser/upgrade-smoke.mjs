@@ -210,7 +210,12 @@ try{
     };
     window.before=[...document.querySelectorAll('ruby')].map(r=>r.outerHTML);
     const initial=geometry('overlap');
-    checkReadingLayout([{inserted:document.querySelectorAll('ruby')}]);
+    window.resetCount=0;
+    new MutationObserver(records=>window.resetCount+=records.length).observe(document.documentElement,
+      {attributes:true,attributeFilter:['data-kra-hangul-display']});
+    for(const ruby of document.querySelectorAll('ruby'))
+      checkReadingLayout([{parent:ruby.parentElement,inserted:[ruby]}],false,true);
+    window.streamFrame=readingCheckFrame;
     return initial;
   });
   assert.ok(initial.gap<-5,JSON.stringify(initial));
@@ -221,12 +226,15 @@ try{
     console.log('PASS measured reading position',id,JSON.stringify(g));
   };
   await checkRow('overlap');
+  assert.ok(await layout.evaluate(()=>window.streamFrame>0&&window.resetCount===0));
   await layout.evaluate(()=>{
     const rt=document.getElementById('delayed');
     rt.style='position:absolute;left:0;top:0';
     window.before[3]=rt.parentElement.outerHTML;
   });
   await checkRow('delayed');
+  assert.equal(await layout.evaluate(()=>window.resetCount),0,'Streaming should never reset the page');
+  console.log('PASS streaming collision repair and delayed paragraph recheck before DONE');
   await layout.locator('ruby').last().scrollIntoViewIfNeeded();
   await checkRow('later');
   await layout.setViewportSize({width:360,height:640});

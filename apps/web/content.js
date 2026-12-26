@@ -340,10 +340,15 @@
       window.scrollTo({left:x,top:y,behavior:'instant'});
     scheduleReadingCheck();
   }
-  function measureReadingCollisions(){
+  const readingBlock=node=>node.closest(BLOCK_TAGS+',div,section,article,main')||node.parentElement;
+  const dirtyReadingBlocks=new Set(),newReadings=new Set(),readingTimers=new Map();
+  let checkAllReadings=false;
+  function measureReadingCollisions(blocks){
     const collisions=new Set(),cache=new Map(),range=document.createRange();
     for(const ruby of nearbyReadings){
       if(!ruby.isConnected){nearbyReadings.delete(ruby);continue;}
+      const block=readingBlock(ruby);
+      if(!block||(blocks&&!blocks.has(block)))continue;
       const rt=ruby.querySelector(':scope > rt.kra-annotation');
       if(!rt||!rt.getClientRects().length)continue;
       range.selectNodeContents(rt);
@@ -351,8 +356,6 @@
       if(!reading.width||!reading.height)continue;
       const base=readingBaseRects(ruby)[0];
       if(!base||reading.top>=base.top||getComputedStyle(ruby).writingMode!=='horizontal-tb')continue;
-      const block=ruby.closest(BLOCK_TAGS+',div,section,article,main')||ruby.parentElement;
-      if(!block)continue;
       const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
       walker.currentNode=ruby;
       for(let i=0;i<64;i++){
@@ -375,45 +378,82 @@
     }
     return collisions;
   }
-  function scheduleReadingCheck(){
-    if(readingCheckFrame||!nearbyReadings.size)return;
+  function scheduleReadingCheck(changed){
+    if(changed instanceof Set){
+      for(const block of changed)dirtyReadingBlocks.add(block);
+    }else checkAllReadings=true;
+    if(readingCheckFrame)return;
+    if(!nearbyReadings.size&&!newReadings.size){dirtyReadingBlocks.clear();checkAllReadings=false;return;}
     readingCheckFrame=requestAnimationFrame(()=>{
       readingCheckFrame=0;
+      // IntersectionObserver can deliver the first entry after paint.
+      for(const ruby of newReadings){
+        if(!ruby.isConnected)continue;
+        const r=ruby.getBoundingClientRect();
+        if(r.height&&r.bottom>=-200&&r.top<=window.innerHeight+200)nearbyReadings.add(ruby);
+      }
+      newReadings.clear();
+      const blocks=checkAllReadings?null:new Set(dirtyReadingBlocks);
+      dirtyReadingBlocks.clear();
+      checkAllReadings=false;
       // Keep inserted nodes byte-identical for undo, redo and recovery.
       // Reserve a real reading row only in parents with measured collisions.
       let changed=false;
-      for(const parent of measureReadingCollisions()){
+      for(const parent of measureReadingCollisions(blocks)){
         if(parent&&!parent.hasAttribute('data-kra-reading-stack')){
           parent.setAttribute('data-kra-reading-stack','');
           changed=true;
         }
       }
       if(changed)requestAnimationFrame(()=>{
-        const remaining=measureReadingCollisions().size;
+        const remaining=measureReadingCollisions(blocks).size;
         if(remaining&&typeof addDiagnostic==='function')
           addDiagnostic({stage:'reading-layout',level:'warning',message:'局部重排后仍检测到注音重叠，涉及 '+remaining+' 个容器。'});
       });
     });
   }
-  function checkReadingLayout(operation,reset=true){
+  function checkReadingLayout(operation,reset=true,streaming=false){
     if(!readingLayoutObserver){
       readingLayoutObserver=new IntersectionObserver((entries,observer)=>{
+        const entered=new Set();
         for(const {target,isIntersecting} of entries){
           if(!target.isConnected)observer.unobserve(target);
-          if(isIntersecting&&target.isConnected)nearbyReadings.add(target);
+          if(isIntersecting&&target.isConnected){
+            if(!nearbyReadings.has(target))entered.add(readingBlock(target));
+            nearbyReadings.add(target);
+          }
           else nearbyReadings.delete(target);
         }
-        scheduleReadingCheck();
+        if(entered.size)scheduleReadingCheck(entered);
       },{rootMargin:'200px 0px'});
       document.fonts?.addEventListener('loadingdone',scheduleReadingCheck);
       window.addEventListener('resize',scheduleReadingCheck,{passive:true});
     }
     let added=false;
-    for(const record of operation)for(const node of record.inserted||[]){
-      if(node.isConnected&&node.matches?.(OWN_RUBY)){
-        readingLayoutObserver.observe(node);
-        added=true;
+    const changed=new Set();
+    for(const record of operation){
+      // A replacement can also remove the last ruby and rewrap earlier text.
+      if(streaming&&record.parent?.isConnected&&record.parent.closest)
+        changed.add(record.parent.closest(BLOCK_TAGS+',div,section,article,main')||record.parent);
+      for(const node of record.inserted||[]){
+        if(node.isConnected&&node.matches?.(OWN_RUBY)){
+          readingLayoutObserver.observe(node);
+          if(streaming)newReadings.add(node);
+          added=true;
+        }
       }
+    }
+    if(streaming){
+      scheduleReadingCheck(changed);
+      // A busy paragraph must not postpone another paragraph's follow-up.
+      for(const block of changed){
+        clearTimeout(readingTimers.get(block));
+        readingTimers.set(block,setTimeout(()=>{
+          readingTimers.delete(block);
+          if(block.isConnected)scheduleReadingCheck(new Set([block]));
+        },300));
+      }
+      return;
     }
     if(!added)return;
     if(reset&&!readingResetFrame)readingResetFrame=requestAnimationFrame(resetReadingLines);
@@ -1389,7 +1429,8 @@
     return runs[0].node;
   }
 
-  function insertConversions(entries, operation) {
+  function insertConversions(entries, operation, progressive=false) {
+    const written=progressive&&typeof IntersectionObserver==='function'?new Set():null;
     const range = document.createRange();
     for (const [originalNode, entry] of entries) {
       try {
@@ -1472,6 +1513,7 @@
       record.inserted[0].before(fragment);
       for(const old of record.inserted)old.remove();
       record.inserted=inserted;record.snapshots=inserted.map(n=>n.cloneNode(true));
+      written?.add(record);
       // Remaining Hangul text fragments belong to the just-reviewed source.
       // Remember these precise nodes, not the text string shared by other cards.
       if(typeof analyzedNodeVersions!=='undefined')
@@ -1494,6 +1536,7 @@
         console.warn('[KRA DOM annotation write]',entry.renderFailure);
       }
     }
+    if(written?.size)checkReadingLayout(written,false,true);
     return [...entries.values()].reduce((n,entry)=>n+(entry.renderCount||0),0);
   }
 
@@ -3048,7 +3091,7 @@
     // transaction; selection and automatic tasks use their own operationId.
     task.operation.groupId=message.mergeGroupId||operationId;
     task.operation.startedAt=Date.now();
-    const paint=(changed=entries)=>{insertConversions(changed,task.operation);const count=[...entries.values()].reduce((n,entry)=>n+(entry.renderCount||0),0);if((task.operation.length||task.operation.recoveryBefore?.size)&&!task.historyRecorded){history.push(task.operation);task.historyRecorded=true;
+    const paint=(changed=entries)=>{insertConversions(changed,task.operation,task.progressive);const count=[...entries.values()].reduce((n,entry)=>n+(entry.renderCount||0),0);if((task.operation.length||task.operation.recoveryBefore?.size)&&!task.historyRecorded){history.push(task.operation);task.historyRecorded=true;
       if(history.length>HISTORY_LIMIT)history.shift();
       redoStack.length=0;
       // Every new successful annotation action invalidates other frames'
