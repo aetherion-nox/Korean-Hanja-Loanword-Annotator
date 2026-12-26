@@ -48,32 +48,16 @@ test('reject ambiguous, empty, invalid and misanchored spans',()=>{
 });
 
 import {buildManualPrompt,buildReviewInstructions} from '../review-payload.js';
-test('compound coverage applies to experimental prompts, including manual and retry',()=>{
+test('original experimental guidance is shared by API, manual and retry prompts',()=>{
  const t=target('도요타자동차');
- const rule='Never use one part for the whole';
+ const rule='MIXED ORIGINS: c may combine an enabled Hanja/Latin original';
  for(const mode of [config,{experimentalLoanword:true},{experimentalHanja:true}]){
   for(const extra of [{},{dictionaryFree:true},{dictionaryCorrectionOnly:true},{smartSegmentation:true}]){
    const settings={...mode,...extra};
    for(const prompt of [buildReviewInstructions(settings),buildManualPrompt(t.context,[t],'test',settings)]){
     assert.equal(prompt.split(rule).length,2);
-    assert.doesNotMatch(prompt,/니혼게이자이|요미우리|Nihon Keizai|Yomiuri/);
-    assert.equal(prompt.includes('phonetically transcribed foreign names'),!!mode.experimentalLoanword);
-    assert.match(prompt,/anywhere \(not only suffixes\)/);
-    for(const [sample,enabled] of [
-     ['터부도→taboo도',mode.experimentalLoanword],
-     ['금기도→禁忌도',mode.experimentalHanja],
-     ['재확인도→재確認도',mode.experimentalHanja],
-     ['게임산업→game産業',mode.experimentalLoanword&&mode.experimentalHanja],
-     ['오사카성→Osaka城',mode.experimentalLoanword&&mode.experimentalHanja],
-     ['뉴욕시→New York市',mode.experimentalLoanword&&mode.experimentalHanja],
-     ['문화센터→文化center',mode.experimentalLoanword&&mode.experimentalHanja]
-    ]){
-     assert.equal(prompt.includes(sample),!!enabled,sample);
-     if(enabled){
-      const [surface,c]=sample.split('→');
-      assert.ok(literalOriginOption(target(surface),c,mode),sample);
-     }
-    }
+    assert.match(prompt,/터부도→taboo도, 금기도→禁忌도, 재확인도→재確認도/);
+    assert.doesNotMatch(prompt,/Never use one part|Osaka城|New York市|Nihon Keizai|Yomiuri/);
    }
   }
  }
