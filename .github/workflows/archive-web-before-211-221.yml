@@ -1,0 +1,31 @@
+name: Archive superseded Web releases before 2.1.1 and 2.2.1
+on:
+  push:
+    branches: [maintenance/archive-web-before-211-221]
+permissions:
+  contents: write
+jobs:
+  archive:
+    if: github.event.created && github.event.head_commit.message == 'Archive four superseded Web releases'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check release identities and preserve every asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$api?per_page=100" > before.json
+          jq -e 'any(.[]; .id==498078364 and .tag_name=="web-v2.1.1-stable" and .draft==false and .prerelease==false and ([.assets[].id]|sort)==[944657016,944657027,944657037])' before.json
+          jq -e 'any(.[]; .id==498033115 and .tag_name=="web-v2.1.0-stable" and .draft==false and .prerelease==false and ([.assets[].id]|sort)==[944405981,944405990,944405991])' before.json
+          jq -e 'any(.[]; .id==497971337 and .tag_name=="web-v2.0.15-stable" and .draft==false and .prerelease==false and ([.assets[].id]|sort)==[944077168,944077171,944077175])' before.json
+          jq -e 'any(.[]; .id==498080737 and .tag_name=="web-v2.2.1" and .draft==false and .prerelease==true and ([.assets[].id]|sort)==[944671078,944671080,944671085])' before.json
+          jq -e 'any(.[]; .id==498035128 and .tag_name=="web-v2.2.0" and .draft==false and .prerelease==true and ([.assets[].id]|sort)==[944416134,944416137,944416139])' before.json
+          jq -e 'any(.[]; .id==497973398 and .tag_name=="web-v2.0.24" and .draft==false and .prerelease==true and ([.assets[].id]|sort)==[944087487,944087489,944087491])' before.json
+          for id in 498033115 497971337 498035128 497973398; do
+            gh api --method PATCH "$api/$id" -F draft=true --jq '.draft' | grep -x true
+          done
+          gh api "$api?per_page=100" > after.json
+          jq -e '[.[]|select((.tag_name|startswith("web-v")) and .draft==false)|.tag_name]|sort==["web-v2.1.1-stable","web-v2.2.1"]' after.json
+          for f in before after; do jq '[.[]|[.id,([.assets[].id]|sort)]]|sort' "$f.json" > "$f.ids"; done
+          diff before.ids after.ids
