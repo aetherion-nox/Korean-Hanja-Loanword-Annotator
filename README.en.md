@@ -12,6 +12,23 @@ A **Korean Hanja annotator** for Chrome and Edge, built for reading Korean in co
 | EPUB | Annotate a whole Korean ebook and export a new EPUB with its chapter structure. | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [Product guide](apps/epub/README.md) |
 | SRT subtitles | Annotate Korean or bilingual subtitles while keeping timecodes and other languages. | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [Product guide](apps/srt/README.md) |
 
+## Choose a web edition
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — The stable version supports everyday reading without a bundled WSD model.
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — The pre-release includes a local word sense disambiguation (WSD) model that uses context to distinguish Hanja words with the same Korean reading.
+
+> **First full-page annotation**
+>
+> The first time you click **Annotate entire page**, the browser may take a while to load the tokenizer and dictionary data. Keep the page open and wait. One click is enough. Subsequent pages usually start faster, though restarting the browser may require another load.
+
+### Model credits
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [Conversion notes](tools/hanja-wsd/NOTICE.md)
+
+Qifeng Xu developed the original model and method. This project converted the model to INT8 weights and ONNX graphs for use in the browser.
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — Noncommercial use only. Redistribution requires attribution and sharing under the same license.
+
 ## How is it different from a pop-up dictionary?
 
 Annotations appear in the text instead of in a pop-up you have to open for every word. Unlike a blanket Hangul-to-Hanja converter, it uses dictionary entries and context to choose readings. Sino-Korean annotation can run locally without an API, with optional model review for ambiguous cases.

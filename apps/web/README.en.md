@@ -6,6 +6,23 @@
 
 Annotate Korean web pages with Hanja readings and original loanword forms. Whole-page and selected-text annotation run locally in your browser; optional AI review can resolve ambiguous dictionary entries. Basic annotation needs neither an API key nor a local server.
 
+## Choose a web edition
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — The stable version supports everyday reading without a bundled WSD model.
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — The pre-release includes a local word sense disambiguation (WSD) model that uses context to distinguish Hanja words with the same Korean reading.
+
+> **First full-page annotation**
+>
+> The first time you click **Annotate entire page**, the browser may take a while to load the tokenizer and dictionary data. Keep the page open and wait. One click is enough. Subsequent pages usually start faster, though restarting the browser may require another load.
+
+### Model credits
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [Conversion notes](../../tools/hanja-wsd/NOTICE.md)
+
+Qifeng Xu developed the original model and method. This project converted the model to INT8 weights and ONNX graphs for use in the browser.
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — Noncommercial use only. Redistribution requires attribution and sharing under the same license.
+
 ## 1. Install the extension
 
 1. Open [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip) and download the attached **`Korean-Web-Annotator-v*.zip`** (complete installation package). Do **not** use GitHub's automatically generated **Source code** ZIP.

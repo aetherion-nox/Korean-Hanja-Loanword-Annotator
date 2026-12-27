@@ -6,6 +6,23 @@
 
 한국어 웹 페이지에 한자어와 외래어의 원어를 표시합니다. 페이지 전체 및 선택 영역의 기본 주석 처리는 브라우저에서 실행되며, 필요하면 AI로 애매한 사전 항목을 검토할 수 있습니다. 기본 기능에는 API 키나 로컬 서버가 필요하지 않습니다.
 
+## 웹 버전 선택
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 일반적인 읽기에 적합한 정식 버전에는 로컬 WSD 모델이 포함되지 않습니다.
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 사전 출시 버전에는 문맥을 바탕으로 발음이 같은 한자어의 뜻을 구별하는 어휘 의미 중의성 해소(WSD) 모델이 포함됩니다.
+
+> **첫 페이지 전체 주석**
+>
+> 처음 **페이지 전체 주석**을 누르면 형태소 분석기와 사전 데이터를 불러오는 데 시간이 걸릴 수 있습니다. 여러 번 누르지 말고 페이지를 열어 둔 채 기다려 주세요. 다음 페이지부터는 보통 더 빨라집니다. 브라우저를 다시 시작하면 다시 불러올 수 있습니다.
+
+### 모델 출처
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [변환 안내](../../tools/hanja-wsd/NOTICE.md)
+
+원본 모델과 방법은 Qifeng Xu가 개발했습니다. 이 프로젝트에서는 브라우저용으로 INT8 가중치와 ONNX 그래프로 변환했습니다.
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 비영리 용도로만 사용할 수 있습니다. 재배포 시 저작자 표시 및 동일 조건 변경 허락이 필요합니다.
+
 ## 1. 확장 프로그램 설치
 
 1. [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip)에서 첨부된 **`Korean-Web-Annotator-v*.zip`**(전체 설치 패키지)을 다운로드하세요. GitHub에서 자동으로 제공하는 **Source code** ZIP은 사용하지 마세요.

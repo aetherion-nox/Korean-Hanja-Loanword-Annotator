@@ -2,7 +2,24 @@
 
 **简体中文** · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-在韩语网页中显示汉字词和外来语的词源，帮助阅读时理解词汇。当前版本为 **v2.1.1**。扩展使用浏览器内的分词器和词典进行分析，也可结合大模型处理有歧义的词语或补充词源。
+在韩语网页中显示汉字词和外来语的词源，帮助阅读时理解词汇。扩展使用浏览器内的分词器和词典进行分析，也可结合大模型处理有歧义的词语或补充词源。
+
+## 网页版怎么选
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 正式版不含本地 WSD 模型，适合日常阅读。
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 预发布版内置 WSD（词义消歧）模型，能根据上下文帮你判断同音汉字词该选哪个义项。
+
+> **首次标注整页**
+>
+> 第一次点击「标注整页」（扩展弹窗中的「一键标注整页」）后，浏览器可能需要一段时间加载分词引擎和词典数据。请保持页面打开，等待初始化完成，无需重复点击。引擎加载后，再标注其他网页通常会快很多。重启浏览器后，首次使用可能需要重新加载。
+
+### 模型来源
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [转换说明](../../tools/hanja-wsd/NOTICE.md)
+
+原模型及方法由 Qifeng Xu 提供。本项目将模型转换为浏览器可用的 INT8 权重和 ONNX 计算图。
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 仅限非商业使用，分发时须署名并按相同方式共享。
 
 ## 实际效果
 
@@ -29,7 +46,7 @@
 
 ## 安装
 
-1. 下载并解压 [Web v2.1.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip)。
+1. 下载并解压 [正式版 Web v2.1.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip) 或 [内置 WSD 的预发布版 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.2.1/Korean-Web-Annotator-v2.2.1.zip)。两者选一个即可。
 2. 在 Chrome 打开 `chrome://extensions`，开启**开发者模式**。
 3. 点击**加载已解压的扩展程序**，选择包含 `manifest.json` 的文件夹。
 4. 刷新要标注的网页。支持加载扩展的其他浏览器可参考其扩展安装方式。

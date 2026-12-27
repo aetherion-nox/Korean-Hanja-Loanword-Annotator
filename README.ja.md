@@ -12,6 +12,23 @@
 | EPUB 版 | 韓国語の電子書籍全体に注釈を付け、章構成を保った EPUB を書き出します。 | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [詳しい使い方](apps/epub/README.md) |
 | SRT 字幕版 | 韓国語・二言語字幕に注釈を付け、タイムコードと他言語の行を残します。 | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [詳しい使い方](apps/srt/README.md) |
 
+## ウェブ版の選び方
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 通常の閲覧向けの安定版にはローカル WSD モデルは含まれません。
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — プレリリース版には、読みが同じ漢字語の語義を文脈から判別する WSD モデルが含まれます。
+
+> **初回のページ全体の注釈**
+>
+> 初めて「ページ全体を注釈」を押すと、形態素解析エンジンや辞書の読み込みに時間がかかることがあります。連打せず、ページを開いたままお待ちください。通常、次のページからは速くなります。ブラウザーの再起動後は再度読み込む場合があります。
+
+### モデルの出典
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [変換の詳細](tools/hanja-wsd/NOTICE.md)
+
+原モデルと手法の開発者は Qifeng Xu 氏です。本プロジェクトではブラウザー用に INT8 の重みと ONNX グラフに変換しました。
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 非営利利用に限ります。再配布にはクレジット表示と同一ライセンスの継承が必要です。
+
 ## ポップアップ辞書との違い
 
 一語ずつ辞書を開く代わりに、文章そのものに注釈が付きます。ハングルを一律に漢字へ変換するのではなく、辞書と文脈を使って語を判別します。端末内の処理には API が不要で、必要に応じてモデルによる確認を使えます。

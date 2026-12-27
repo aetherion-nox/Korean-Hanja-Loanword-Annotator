@@ -6,6 +6,23 @@
 
 在韓語網頁中顯示漢字詞與外來語的詞源標註，支援整頁、選取範圍，以及選用的大型語言模型審核。基本標註在瀏覽器內完成，不需要 API Key 或本機伺服器。
 
+## 網頁版怎麼選
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 正式版不含本機 WSD 模型，適合日常閱讀。
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 預覽版內建 WSD（詞義消歧）模型，能依上下文判斷同音漢字詞的義項。
+
+> **首次標註整頁**
+>
+> 第一次點選「一鍵標註整頁」時，瀏覽器可能需要一些時間載入斷詞引擎和詞典資料。請保持頁面開啟，無須重複點選。載入後通常會快許多，重新啟動瀏覽器後可能需要再次載入。
+
+### 模型來源
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [轉換說明](../../tools/hanja-wsd/NOTICE.md)
+
+原模型及方法由 Qifeng Xu 提供。本專案將模型轉換為瀏覽器可用的 INT8 權重和 ONNX 計算圖。
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 僅限非商業使用，散布時須署名並以相同方式分享。
+
 ## 1. 安裝擴充功能
 
 1. 前往 [GitHub Releases](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip)，下載附件 **`Korean-Web-Annotator-v*.zip`**（完整安裝包），不要下載 GitHub 自動提供的 **Source code** ZIP。

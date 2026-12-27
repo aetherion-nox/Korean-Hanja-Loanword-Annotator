@@ -12,6 +12,23 @@
 | EPUB 버전 | 한국어 전자책 전체에 주석을 달고 장 구성을 유지한 EPUB을 내보냅니다. | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [자세한 사용법](apps/epub/README.md) |
 | SRT 자막 버전 | 한국어 또는 이중 언어 자막에 주석을 달고 시간 정보와 다른 언어의 줄은 유지합니다. | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [자세한 사용법](apps/srt/README.md) |
 
+## 웹 버전 선택
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 일반적인 읽기에 적합한 정식 버전에는 로컬 WSD 모델이 포함되지 않습니다.
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 사전 출시 버전에는 문맥을 바탕으로 발음이 같은 한자어의 뜻을 구별하는 어휘 의미 중의성 해소(WSD) 모델이 포함됩니다.
+
+> **첫 페이지 전체 주석**
+>
+> 처음 **페이지 전체 주석**을 누르면 형태소 분석기와 사전 데이터를 불러오는 데 시간이 걸릴 수 있습니다. 여러 번 누르지 말고 페이지를 열어 둔 채 기다려 주세요. 다음 페이지부터는 보통 더 빨라집니다. 브라우저를 다시 시작하면 다시 불러올 수 있습니다.
+
+### 모델 출처
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [변환 안내](tools/hanja-wsd/NOTICE.md)
+
+원본 모델과 방법은 Qifeng Xu가 개발했습니다. 이 프로젝트에서는 브라우저용으로 INT8 가중치와 ONNX 그래프로 변환했습니다.
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 비영리 용도로만 사용할 수 있습니다. 재배포 시 저작자 표시 및 동일 조건 변경 허락이 필요합니다.
+
 ## 팝업 사전과 무엇이 다른가요?
 
 단어마다 사전을 열지 않아도 본문에서 바로 주석을 볼 수 있습니다. 한글을 무조건 한자로 바꾸지 않고 사전과 문맥으로 뜻을 구분합니다. 로컬 주석에는 API가 필요 없고, 필요할 때만 모델 검토를 켤 수 있습니다.

@@ -12,6 +12,23 @@
 | EPUB 版 | 標註整本韓語電子書，保留章節結構並匯出 EPUB。 | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [詳細說明](apps/epub/README.md) |
 | SRT 字幕版 | 標註韓語或雙語字幕，保留時間軸和其他語言行。 | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [詳細說明](apps/srt/README.md) |
 
+## 網頁版怎麼選
+
+- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 正式版不含本機 WSD 模型，適合日常閱讀。
+- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 預覽版內建 WSD（詞義消歧）模型，能依上下文判斷同音漢字詞的義項。
+
+> **首次標註整頁**
+>
+> 第一次點選「一鍵標註整頁」時，瀏覽器可能需要一些時間載入斷詞引擎和詞典資料。請保持頁面開啟，無須重複點選。載入後通常會快許多，重新啟動瀏覽器後可能需要再次載入。
+
+### 模型來源
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [轉換說明](tools/hanja-wsd/NOTICE.md)
+
+原模型及方法由 Qifeng Xu 提供。本專案將模型轉換為瀏覽器可用的 INT8 權重和 ONNX 計算圖。
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 僅限非商業使用，散布時須署名並以相同方式分享。
+
 ## 和彈出式詞典有什麼不同？
 
 標註直接顯示在原文裡，不必逐詞點開查詢。遇到同形詞時，可依詞典與上下文判斷，而不是把所有諺文一律轉成漢字。本機標註不用 API，也可選擇開啟模型複核。
