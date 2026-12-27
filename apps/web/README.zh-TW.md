@@ -11,6 +11,8 @@
 - [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 正式版不含本機 WSD 模型，適合日常閱讀。
 - [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 預覽版內建 WSD（詞義消歧）模型，能依上下文判斷同音漢字詞的義項。
 
+**兩個版本都可選用大型語言模型（LLM）**。匯入詞典後，基本標註可完全在瀏覽器內完成。需要依上下文判斷詞義時，可透過 API 自動複核，也可將擴充功能產生的提示詞複製到聊天工具，再貼回模型的回覆。兩種方式都不需要內建 WSD。
+
 > **首次標註整頁**
 >
 > 第一次點選「一鍵標註整頁」時，瀏覽器可能需要一些時間載入斷詞引擎和詞典資料。請保持頁面開啟，無須重複點選。載入後通常會快許多，重新啟動瀏覽器後可能需要再次載入。

@@ -9,6 +9,8 @@
 - [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 正式版不含本地 WSD 模型，适合日常阅读。
 - [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 预发布版内置 WSD（词义消歧）模型，能根据上下文帮你判断同音汉字词该选哪个义项。
 
+**两个版本都可以选择使用大语言模型（LLM）**。导入词典后，基础标注可完全在浏览器内完成。需要结合上下文判断词义时，可以通过 API 自动复核，也可以把扩展生成的提示词复制到聊天工具，再将模型回复粘贴回扩展。即使不安装内置 WSD 的预发布版，也能使用这两种方式。
+
 > **首次标注整页**
 >
 > 第一次点击「标注整页」（扩展弹窗中的「一键标注整页」）后，浏览器可能需要一段时间加载分词引擎和词典数据。请保持页面打开，等待初始化完成，无需重复点击。引擎加载后，再标注其他网页通常会快很多。重启浏览器后，首次使用可能需要重新加载。

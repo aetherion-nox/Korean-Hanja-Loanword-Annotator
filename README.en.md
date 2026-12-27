@@ -17,6 +17,8 @@ A **Korean Hanja annotator** for Chrome and Edge, built for reading Korean in co
 - [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — The stable version supports everyday reading without a bundled WSD model.
 - [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — The pre-release includes a local word sense disambiguation (WSD) model that uses context to distinguish Hanja words with the same Korean reading.
 
+**Both editions support optional large language model (LLM) review.** After importing a dictionary, you can annotate locally in the browser. For help choosing a meaning in context, connect an API for automatic review or copy the generated prompt into a chat tool and paste the reply back into the extension. Neither option requires the bundled WSD model.
+
 > **First full-page annotation**
 >
 > The first time you click **Annotate entire page**, the browser may take a while to load the tokenizer and dictionary data. Keep the page open and wait. One click is enough. Subsequent pages usually start faster, though restarting the browser may require another load.
