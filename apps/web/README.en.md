@@ -15,7 +15,7 @@ Annotate Korean web pages with Hanja readings and original loanword forms. Whole
 
 > **First full-page annotation**
 >
-> The first time you click **Annotate entire page**, the browser may take a while to load the tokenizer and dictionary data. Keep the page open and wait. One click is enough. Subsequent pages usually start faster, though restarting the browser may require another load.
+> The first time you click **Annotate entire page**, the browser may take a while to load the tokenizer and dictionary data. Keep the page open and wait. One click is enough. Subsequent pages usually start faster.
 
 ### Model credits
 
