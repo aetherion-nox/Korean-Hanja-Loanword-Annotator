@@ -6,10 +6,10 @@ from pathlib import Path
 import subprocess
 
 BASELINES = {
-    "web": ("web-v2.1.0-stable", "Korean-Web-Annotator-v2.1.0.zip", "9e06776c6bfa98b6a1c3b7dbafa50d476028cef6a4016bfdb98647595210d1c0"),
+    "web": ("web-v2.1.1-stable", "Korean-Web-Annotator-v2.1.1.zip", "e9d0f7d876b5e8bfe12f75b0a7add2a2e3cc4bdbb3b88fad0cc60250a550cbff"),
     "epub": ("epub-v2.0.7", "Korean-EPUB-Annotator-v2.0.7.zip", "a9c756a672f209bd30ad9057894a1f49548ecc1556379cec68a2e0fa938dc713"),
     "srt": ("srt-v2.0.7", "Korean-SRT-Annotator-v2.0.7.zip", "118e828d9105c761eb3036bb2289b1dbb6482f0f7953ef9eb6f7436db171dc1c"),
-    "hanja": ("web-v2.1.0-stable", "hanja_dict.zip", "d41b9ac1fb9119d9fe5cd2db7c7e6bf77a4563240e75c2f5ea0ccf85c490fb6d"),
+    "hanja": ("web-v2.1.1-stable", "hanja_dict.zip", "d41b9ac1fb9119d9fe5cd2db7c7e6bf77a4563240e75c2f5ea0ccf85c490fb6d"),
 }
 
 

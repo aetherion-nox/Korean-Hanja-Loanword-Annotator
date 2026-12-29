@@ -175,7 +175,7 @@ test('foreign phonetic spellings follow the enabled modes on all prompt paths',(
    const mode={...settings,...extra};
    for(const prompt of [buildReviewInstructions(mode),buildManualPrompt('한국',[word('한국','t')],'batch',mode)]){
     assert.equal(prompt.includes('even if the original uses Han characters'),!!(mode.experimentalHanja||mode.experimentalLoanword));
-    assert.equal(prompt.includes('아베신조→Abe Shinzo, 시진핑→Xi Jinping, 라이칭더→Lai Ching-te'),!!mode.experimentalLoanword);
+    assert.equal(prompt.includes('오타니쇼헤이→Shohei Ohtani, 야오밍→Yao Ming, 저우제룬→Jay Chou'),!!mode.experimentalLoanword);
     if(mode.experimentalLoanword)assert.match(prompt,/use the established Latin spelling/);
     else assert.doesNotMatch(prompt,/use the established Latin spelling/);
    }
