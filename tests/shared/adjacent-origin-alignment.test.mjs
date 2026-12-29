@@ -99,3 +99,108 @@ test('foreign phonetic components keep Latin word spacing in recovery without ch
  assert.equal(literalOriginOption(target('니혼 게이자이신문'),'Nihon Keizai新聞',config),null);
  assert.ok(literalOriginOption(target('일본경제신문'),'日本經濟新聞',config));
 });
+
+import {reviewTargets} from '../choice-review.js';
+import {createManualReviewSession} from '../manual-review.js';
+import {experimentalChoicePreviewParser} from '../model-stream.js';
+
+const word=(surface,id,extra={})=>({...target(surface),target_id:id,proper_noun:false,
+ options:[{choice_id:null,type:'keep',replacement:surface,entry_id:null,definitions:[]}],...extra});
+const cases=[
+ [word('라이칭더','a',{proper_noun:true}),'賴清德'],
+ [word('자동차','b'),'自動'],
+ [word('원잠','c'),'原子潛水艇'],
+ [word('가','d'),'韓'],
+ [word('선생님','e',{morphology:[{start:4,end:5,form:'님',tag:'XSN'}]}),'先生'],
+ [word('라이칭더','f'),'Lai Ching-te'],
+ [word('도요타자동차','g'),'Toyota自動車'],
+ [word('한국','h'),'韓國']
+];
+const expected=['keep','keep','keep','keep','hanja','loanword','mixed','hanja'];
+const reply=wire=>({results:wire.map((t,i)=>({t:t.target_id,c:cases[i][1]}))});
+
+test('live review resolves unalignable pure Hanja once, independent of name flags',async()=>{
+ for(const epubBookSession of [false,true]){
+  const history=new Map(),events=[];
+  let calls=0;
+  const result=await reviewTargets({...config,enableModelReview:true,epubBookSession,
+   retryHistoryFeedback:true,rejectedChoiceHistory:history,discardInvalidReviewResults:false,
+   onDiagnostic:e=>events.push(e),
+   request:async(_,wire)=>{calls++;return reply(wire);}
+  },cases.map(([t])=>t));
+  assert.equal(calls,1);
+  assert.equal(history.size,0);
+  assert.deepEqual(result.unresolved,[]);
+  assert.deepEqual(result.accepted.map(a=>a.option.type),expected);
+  assert.ok(result.accepted.slice(0,4).every(a=>a.discardedInvalid&&a.option.choice_id===null));
+  assert.equal(result.accepted[4].option.replacement,'先生님');
+  assert.ok(events.some(e=>e.stage==='experimental'&&e.message.includes('按 null 保留原文 4 项')));
+ }
+});
+
+test('manual and streaming paths keep the same unalignable words without a resubmission',async()=>{
+ const words=cases.map(([t])=>t),events=[],previews=[];
+ const session=createManualReviewSession({operationId:'one',post:e=>events.push(e)});
+ const done=session.request(config,words);
+ const requestId=events[0].requestId;
+ const answer=reply(words.map((_,i)=>({target_id:'t'+i})));
+ assert.equal(session.submit({operationId:'one',requestId,text:JSON.stringify(answer)}),true);
+ assert.deepEqual((await done).results.slice(0,4),words.slice(0,4).map(t=>({t:t.target_id,c:null})));
+ const preview=experimentalChoicePreviewParser(words,config,rows=>previews.push(rows));
+ preview(JSON.stringify(reply(words)));
+ assert.deepEqual(previews.at(-1).map(a=>a.option.type),expected);
+});
+
+test('first-pass keep does not bypass permissions, source checks, or mixed-origin validation',async()=>{
+ for(const [t,c,settings] of [
+  [word('게임문화','t'),'game新聞',config],
+  [word('한국','t',{protected_name_boundary:true}),'韓',config],
+  [word('한국','t',{context:'틀린 문맥'}),'韓',config],
+  [word('한국','t'),'韓',{experimentalLoanword:true}],
+  [word('한국','t'),'p999',config]
+ ]){
+  const result=await reviewTargets({...settings,enableModelReview:true,firstPassOnly:true,
+   request:async()=>({results:[{t:'t',c}]})},[t]);
+  assert.equal(result.unresolved.length,1,c);
+ }
+ const result=await reviewTargets({enableModelReview:true,experimentalHanja:true,hanjaReadingCheck:false,
+  firstPassOnly:true,request:async()=>({results:[{t:'a',c:'韓'},{t:'b',c:'𠀀'}]})},
+  [word('가','a'),word('한국','b')]);
+ assert.deepEqual(result.accepted.map(a=>a.option.type),['hanja','keep']);
+});
+
+test('foreign phonetic spellings follow the enabled modes on all prompt paths',()=>{
+ for(const settings of [config,{experimentalHanja:true},{experimentalLoanword:true},{}]){
+  for(const extra of [{},{dictionaryFree:true},{dictionaryCorrectionOnly:true},{smartSegmentation:true}]){
+   const mode={...settings,...extra};
+   for(const prompt of [buildReviewInstructions(mode),buildManualPrompt('한국',[word('한국','t')],'batch',mode)]){
+    assert.equal(prompt.includes('even if the original uses Han characters'),!!(mode.experimentalHanja||mode.experimentalLoanword));
+    assert.equal(prompt.includes('아베신조→Abe Shinzo, 시진핑→Xi Jinping, 라이칭더→Lai Ching-te'),!!mode.experimentalLoanword);
+    if(mode.experimentalLoanword)assert.match(prompt,/use the established Latin spelling/);
+    else assert.doesNotMatch(prompt,/use the established Latin spelling/);
+   }
+  }
+ }
+});
+
+test('only unrelated errors are retried, and a manual keep stays out of the cache',async()=>{
+ const words=[word('자동차','short'),word('한국','other')],calls=[];
+ const answer={results:[{t:'short',c:'自動'},{t:'other',c:'p999'}]};
+ const result=await reviewTargets({...config,enableModelReview:true,request:async(_,wire)=>{
+  calls.push(wire.map(t=>t.target_id));
+  return calls.length===1?answer:{results:[{t:'other',c:'韓國'}]};
+ }},words);
+ assert.deepEqual(calls,[['short','other'],['other']]);
+ assert.deepEqual(result.accepted.map(a=>a.option.type),['keep','hanja']);
+ const events=[],session=createManualReviewSession({operationId:'retry',post:e=>events.push(e)});
+ const pending=reviewTargets({...config,enableModelReview:true,manualReview:true,
+  request:session.request},words);
+ const submit=results=>session.submit({operationId:'retry',requestId:events[0].requestId,
+  text:JSON.stringify({results})});
+ assert.equal(submit([{t:'t0',c:'自動'},{t:'t1',c:'p999'}]),false);
+ assert.deepEqual(events.at(-1).invalidTargetIds,['t1']);
+ assert.equal(submit([{t:'t1',c:'韓國'}]),true);
+ const manual=await pending;
+ assert.deepEqual(manual.accepted.map(a=>a.option.type),['keep','hanja']);
+ assert.equal(manual.accepted[0].discardedInvalid,true);
+});

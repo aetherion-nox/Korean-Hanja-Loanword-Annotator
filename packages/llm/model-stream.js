@@ -101,7 +101,7 @@ export function choicePreviewParser(targets,onPreview,resolveExtra=()=>null,conf
 // A literal etymology uses the same results[] streaming path as an existing
 // choice_id. Validate each *complete* row locally before provisional display.
 export function experimentalChoicePreviewParser(targets,config,onPreview){
- return choicePreviewParser(targets,onPreview,(target,id)=>literalOriginOption(target,id,config),config);
+ return choicePreviewParser(targets,onPreview,(target,id)=>literalOriginOption(target,id,config,{liveReply:true}),config);
 }
 
 export async function readModelContent(response,{protocol='chat',signal,onStarted=()=>{},onDelta=()=>{},onRaw=()=>{},onMetadata=()=>{},maxContentChars=2_000_000}={}){
