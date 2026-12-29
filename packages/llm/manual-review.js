@@ -1,6 +1,6 @@
 import {buildManualPrompt,buildReviewInstructions,normalizePooledChoiceAnswers,buildReviewPayload} from './review-payload.js';
 export {buildManualPrompt} from './review-payload.js';
-import {validateChoices,validateExperimentalChoices,identicalHangulKeep} from './choice-review.js';
+import {validateModelReply,identicalHangulKeep} from './choice-review.js';
 import {filterReviewTarget} from './review-pos.js';
 import {explainLiteralOriginRejection} from './experimental-options.js';
 import {summarizeExperimentalHanjaAnswers} from './experimental-hanja-diagnostics.js';
@@ -99,6 +99,12 @@ function manualRetryPrompt(original,batchId,remaining,reasons,acceptedCount){
  }catch{return lead+original;}
 }
 
+// Private session metadata, never added to the model-facing t/c rows.
+function manualKeepMetadata(current,ids,retired){
+ const kept=[...current.unalignableHanja].filter(id=>!retired.has(id)).map(id=>ids.get(id));
+ return kept.length?{unalignableHanjaIds:kept}:{};
+}
+
 export function createManualReviewSession({operationId,post,signal}={}){
  let pending=null,batchNumber=0;
  const notify=(type,extra)=>post({type,operationId,...extra});
@@ -113,6 +119,7 @@ export function createManualReviewSession({operationId,post,signal}={}){
     [t.target_id,current.targets[i].target_id]));
    const retired=new Set(current.savedRepairs.flatMap(r=>r.old_target_ids||[]));
    const mapped={suspended:true,
+    ...manualKeepMetadata(current,ids,retired),
     results:[...current.acceptedRows.values()]
      .filter(row=>!retired.has(row.t))
      .map(row=>({t:ids.get(row.t),c:row.c})),
@@ -135,7 +142,7 @@ export function createManualReviewSession({operationId,post,signal}={}){
    return new Promise((resolve,reject)=>{
     const clear=()=>{activeSignal?.removeEventListener('abort',abort);if(pending?.requestId===requestId)pending=null;};
     const abort=()=>{clear();reject(activeSignal.reason||new DOMException('Operation aborted','AbortError'));};
-    pending={requestId,targets,wireTargets,originalPrompt:prepared.text,choiceIndex,acceptedRows:new Map(),savedRepairs:[],
+    pending={requestId,targets,wireTargets,originalPrompt:prepared.text,choiceIndex,acceptedRows:new Map(),unalignableHanja:new Set(),savedRepairs:[],
       batchNumber:prepared.batchNumber,batchTotal:prepared.batchTotal,targetCount:prepared.targetCount,
       experimentalHanja:config.experimentalHanja===true,experimentalLoanword:config.experimentalLoanword===true,hanjaReadingCheck:config.hanjaReadingCheck===true,
       onExperimentalHanjaAnswers:config.onExperimentalHanjaAnswers,
@@ -191,7 +198,6 @@ export function createManualReviewSession({operationId,post,signal}={}){
       if(current.discardInvalidReviewResults)delete response.experimental_options;
       else throw Error('新版协议只需要 results；请不要包含 experimental_options。');
     }
-    const experimental=current.experimentalHanja||current.experimentalLoanword;
     const choicesConfig={reviewPosFilter:current.reviewPosFilter,retryInvalidDictionaryChoices:current.retryInvalidDictionaryChoices,discardInvalidReviewResults:current.discardInvalidReviewResults,
       experimentalHanja:current.experimentalHanja,experimentalLoanword:current.experimentalLoanword,hanjaReadingCheck:current.hanjaReadingCheck};
     // Capture what the model actually wrote, before invalid words are discarded.
@@ -264,21 +270,19 @@ export function createManualReviewSession({operationId,post,signal}={}){
       }
       const target=known.get(id),row=rows[0];
       if(current.smartSegmentation&&target.scan_only===true)continue; // Review-only placeholders need no answer.
-      const selected=experimental?
-        validateExperimentalChoices([target],{results:[row]},choicesConfig):
-        validateChoices([target],{results:[row]},choicesConfig);
+      const selected=validateModelReply([target],{results:[row]},choicesConfig);
       if(selected.accepted.length!==1){
         const candidate=filterReviewTarget(target,choicesConfig).options.find(o=>o.type!=='keep'&&o.choice_id===row.c);
         reasons.set(id,candidate?'所选义项未通过校验':'无效 c：'+String(row.c??'(null)')+
           '；原因 '+explainLiteralOriginRejection(target,row.c,choicesConfig));continue;
       }
       const selectedOption=selected.accepted[0].option;
+      if(selected.accepted[0].unalignableHanja)current.unalignableHanja.add(id);
       if(current.discardInvalidReviewResults&&selected.accepted[0].discardedInvalid)discardedIds.add(id);
       current.acceptedRows.set(id,{t:id,c:selectedOption.type==='keep'?null:selectedOption.choice_id});
     }
     const required=current.wireTargets.filter(t=>!(current.smartSegmentation&&t.scan_only===true));
-    // A dictionary-free target with an invalid answer remains unresolved
-    // in strict mode. Even here, only explicit null can choose KEEP.
+    // Other invalid answers still require correction in strict mode.
     // In discard mode, omitted or unusable entries map to c:null; among
     // repeated entries only the structurally valid rows are counted.
     if(current.discardInvalidReviewResults)for(const target of required){
@@ -315,7 +319,7 @@ export function createManualReviewSession({operationId,post,signal}={}){
     }:{};
     const mapped={results:[...current.acceptedRows.values()].filter(row=>!retired.has(row.t)).map(row=>({
       t:ids.get(row.t),c:row.c
-    })),...proposed};
+    })),...proposed,...manualKeepMetadata(current,ids,retired)};
     notify('MANUAL_REVIEW_ACCEPTED',{requestId:current.requestId,
       batchNumber:current.batchNumber,batchTotal:current.batchTotal,targetCount:required.length,discardedCount:current.discardInvalidReviewResults?discardedIds.size:0,
       implicitNullCount:current.discardInvalidReviewResults?implicitNullIds.size:0,

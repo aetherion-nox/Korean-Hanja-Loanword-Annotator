@@ -39,7 +39,7 @@ test('EPUB correction tells the model that c0 does not exist, then accepts expli
 
 test('EPUB directly rejected Hanja/loanword origins include their actual validation reason',async()=>{
  for(const [surface,choice,flags,reason] of [
-  ['경제','禁忌忌',{experimentalHanja:true,experimentalLoanword:false},'hanja_alignment_or_boundary'],
+  ['경제','禁忌가',{experimentalHanja:true,experimentalLoanword:false},'embedded_hangul_alignment_or_boundary'],
   ['터부도','_taboo',{experimentalHanja:false,experimentalLoanword:true},'loanword_script_or_boundary'],
   ['터부도','taboo가',{experimentalHanja:false,experimentalLoanword:true},'embedded_hangul_alignment_or_boundary']
  ]){
@@ -58,7 +58,7 @@ test('EPUB continuation with a different model sees earlier rejection reason and
  const prior=target('경제','b0t757');
  const history=new Map();
  await reviewTargets({...config,epubInitialReview:true,rejectedChoiceHistory:history,
-  request:async(_cfg,wire)=>({results:[{t:wire[0].target_id,c:'禁忌忌'}]})
+  request:async(_cfg,wire)=>({results:[{t:wire[0].target_id,c:'禁忌가'}]})
  },[prior]);
  const reconnected=new Map([...history.entries()].map(([key,record])=>
   [key,JSON.parse(JSON.stringify(record))]));
@@ -72,8 +72,8 @@ test('EPUB continuation with a different model sees earlier rejection reason and
   }},[later]);
  assert.equal(result.unresolved.length,0);
  assert.deepEqual(seen[0].targets[0].rejected_choices,
-  [{c:'禁忌忌',reason:'hanja_alignment_or_boundary'}]);
- assert.ok([...reconnected.values()][0].counts['禁忌忌'].reason);
+  [{c:'禁忌가',reason:'embedded_hangul_alignment_or_boundary'}]);
+ assert.ok([...reconnected.values()][0].counts['禁忌가'].reason);
 });
 
 test('A-B-A invalid origin remains stopped, while old pooled p IDs are not permanently banned',()=>{

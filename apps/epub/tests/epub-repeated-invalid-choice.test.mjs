@@ -70,7 +70,7 @@ test('EPUB remembers repeated illegal answers across fallback and user continuat
  const options={enableModelReview:true,provider:'custom',model:'same-test-model',endpoint:'https://example.test/v1',
   epubBookSession:true,epubBookRunId:'book-history',epubApiConcurrency:1,
   rejectedChoiceHistory:history,retryInvalidDictionaryChoices:true,experimentalHanja:true,
-  request:async(_config,wire)=>{apiCalls++;return {results:wire.map(row=>({t:row.target_id,c:'禁忌忌'}))};},
+  request:async(_config,wire)=>{apiCalls++;return {results:wire.map(row=>({t:row.target_id,c:'禁忌가'}))};},
   onDiagnostic:e=>events.push(e)};
  const first=await reviewTargets(options,[t]);
  assert.equal(first.unresolved.length,1);

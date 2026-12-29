@@ -110,7 +110,13 @@ export function validateChoices(targets,response,config={}){
  }
  return {accepted,unresolved,invalidDictionaryChoiceIds};
 }
-export function validateExperimentalChoices(targets,response,config={}){
+// Keep cache/recovery validation strict. Only live model replies may resolve
+// rejected pure Hanja as a non-cacheable keep without a correction request.
+export function validateModelReply(targets,response,config={}){
+ return config.experimentalHanja===true||config.experimentalLoanword===true?
+  validateExperimentalChoices(targets,response,config,{liveReply:true}):validateChoices(targets,response,config);
+}
+export function validateExperimentalChoices(targets,response,config={},{liveReply=false}={}){
  const grouped=groupedRows(targets,response,config);
  if(!grouped)return {accepted:[],unresolved:targets,experimentalAccepted:0,experimentalProposed:0,experimentalRejected:0,invalidDictionaryChoiceIds:[]};
  const accepted=[],unresolved=[],invalidDictionaryChoiceIds=[];
@@ -128,9 +134,9 @@ export function validateExperimentalChoices(targets,response,config={}){
   const id=rows[0].c;
   const option=matchedWireOption(target,id,config);
   if(option){accepted.push({target,option});continue;}
-  const generated=literalOriginOption(target,id,config);
-  if(generated){accepted.push({target,option:generated});experimentalAccepted++;continue;}
-  const dropped=discardedChoice(target,config);
+  const generated=literalOriginOption(target,id,config,{liveReply});
+  if(generated&&generated.type!=='keep'){accepted.push({target,option:generated});experimentalAccepted++;continue;}
+  const dropped=generated?{target,option:generated,discardedInvalid:true,unalignableHanja:true}:discardedChoice(target,config);
   if(dropped)accepted.push(dropped);
   else {unresolved.push(target);invalidDictionaryChoiceIds.push(target.target_id);}
   experimentalRejected++;
@@ -144,6 +150,13 @@ export function validateExperimentalChoices(targets,response,config={}){
  }
  return {accepted,unresolved,invalidDictionaryChoiceIds,
   experimentalAccepted,experimentalProposed:experimentalAccepted,experimentalRejected,rejectionCounts,rejectionSamples};
+}
+function experimentalSummary(result){
+ const kept=result.accepted.filter(a=>a.unalignableHanja).length;
+ return {stage:'experimental',level:result.experimentalRejected?'warning':'info',
+  message:`单次回复：直接词源标注 ${result.experimentalAccepted} 项、拒绝无效直接词源 ${result.experimentalRejected} 项。`+
+   (kept?`纯汉字无法对齐，按 null 保留原文 ${kept} 项，不再补交。`:''),
+  detail:result.experimentalRejected?JSON.stringify({reasons:result.rejectionCounts,samples:result.rejectionSamples}):''};
 }
 export function safeDetail(value,config={}){
  let text=String(value||'');
@@ -192,7 +205,15 @@ async function performReviewAttempt(config,current,attemptConfig,attempt,signal,
      !current.some(t=>t.scan_only&&t.target_id===row?.t))}:response;
  const result=badId?
    {accepted:[],unresolved:active,experimentalAccepted:0,experimentalRejected:0}:
-   experimental?validateExperimentalChoices(active,choiceResponse,attemptConfig):validateChoices(active,choiceResponse,attemptConfig);
+   validateModelReply(active,choiceResponse,attemptConfig);
+ if(manual&&response?.unalignableHanjaIds?.length){
+  const ids=new Set(response.unalignableHanjaIds);
+  for(const row of result.accepted)if(row.option.type==='keep'&&ids.has(row.target.target_id)){
+   row.discardedInvalid=true;
+   row.unalignableHanja=true;
+   result.experimentalRejected++;
+  }
+ }
  return {rawResponse,response,experimental,repair,result};
 }
 export async function reviewTargets(config,targets,signal){
@@ -297,7 +318,7 @@ export async function reviewTargets(config,targets,signal){
       detail:repair.rejected.length?JSON.stringify(repair.rejected.slice(0,30)):''});
    }
    config.onPreview?.([]);
-   if(experimental)notify({stage:'experimental',level:result.experimentalRejected?'warning':'info',message:`单次回复：直接词源标注 ${result.experimentalAccepted} 项、拒绝无效直接词源 ${result.experimentalRejected} 项。`,detail:result.experimentalRejected?JSON.stringify({reasons:result.rejectionCounts,samples:result.rejectionSamples}):''});
+   if(experimental)notify(experimentalSummary(result));
    if(!discardInvalid&&result.invalidDictionaryChoiceIds?.length)notify({stage:'retry-dictionary-choice',level:'warning',attempt:attempt+1,
     message:`发现 ${result.invalidDictionaryChoiceIds.length} 个非法选项或未通过校验的词源，已保存有效答案；仅对这些目标生成下一次纠错请求。`,
     detail:result.invalidDictionaryChoiceIds.slice(0,20).join(', ')});
@@ -447,7 +468,7 @@ async function reviewBookTargets(config,targets,signal){
       detail:repair.rejected.length?JSON.stringify(repair.rejected.slice(0,30)):''});
    }
    config.onPreview?.([]);
-   if(experimental)notify({stage:'experimental',level:result.experimentalRejected?'warning':'info',message:`单次回复：直接词源标注 ${result.experimentalAccepted} 项、拒绝无效直接词源 ${result.experimentalRejected} 项。`,detail:result.experimentalRejected?JSON.stringify({reasons:result.rejectionCounts,samples:result.rejectionSamples}):''});
+   if(experimental)notify(experimentalSummary(result));
    if(!discardInvalid&&result.invalidDictionaryChoiceIds?.length)notify({stage:'retry-dictionary-choice',level:'warning',attempt:attempt+1,
     message:`发现 ${result.invalidDictionaryChoiceIds.length} 个非法选项或未通过校验的词源，已保存有效答案；仅对这些目标生成下一次纠错请求。`,
     detail:result.invalidDictionaryChoiceIds.slice(0,20).join(', ')});
@@ -582,9 +603,7 @@ async function requestChoices(config,targets,signal){
   }
   if(recovered)config.onDiagnostic?.({stage:'partial-json',level:'warning',message:config.discardInvalidReviewResults===true?`模型 JSON 存在语法错误，已安全提取 ${result.results.length} 条有效对象，其他错误对象直接丢弃。`:`模型 JSON 存在语法错误，已安全提取 ${result.results.length} 条独立完整的 t/c 答案；其他目标将单独补交。`});
   const internal=normalizePooledChoiceAnswers(result,choiceIndex);
-  const checked=(config.experimentalHanja||config.experimentalLoanword)?
-    validateExperimentalChoices(choiceValidationTargets,internal,config):
-    validateChoices(choiceValidationTargets,internal,config);
+  const checked=validateModelReply(choiceValidationTargets,internal,config);
   await logger.finish(logId,{status,responseHeaders,finishedAt:new Date().toISOString(),elapsedMs:Date.now()-started,firstByteMs,validation:{accepted:checked.accepted.length,unresolved:checked.unresolved.length,recovered},response:{raw,truncated:rawTruncated,parsed:result,...metadata}},secrets);
   return result;
  }catch(error){

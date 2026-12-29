@@ -21,8 +21,9 @@ export function buildExperimentalOriginInstructions(config={}){
   hanja?"EXPERIMENTAL HANJA ON: direct Hanja must be genuine Sino-Korean characters aligned to Hangul readings, NOT a meaning-equivalent Chinese translation pronounced differently. Do not replace native Korean morphemes with semantic Hanja; preserve source boundaries and explicit native suffixes. Hanja must align with the Korean source.":"EXPERIMENTAL HANJA OFF: no raw Hanja in results[].c; use only a matching pooled p ID or actual JSON null for Hanja words.",
   loanword?"EXPERIMENTAL LOANWORD ON: borrowed words may use established Latin originals, including identifiable foreign personal names. Do not invent translations or romanizations of native Korean names.":"EXPERIMENTAL LOANWORD OFF: no raw Latin origin in results[].c; use only a matching pooled p ID or actual JSON null for borrowed words.",
    ...(hanja||loanword?["MIXED ORIGINS: c may combine an enabled Hanja/Latin original with unchanged Hangul anywhere (not only suffixes): 터부도→taboo도, 금기도→禁忌도, 재확인도→재確認도. Preserve Hangul exactly; Hanja aligns syllable-by-syllable; Latin lengths may differ. Ambiguous boundaries: null."]:[]),
+  ...(hanja?["For proper nouns prefer a matching pooled p ID or verified_person_hanja. Direct Hanja requires exact identity, authentic spelling and matching Korean readings. Never guess."]:[]),
+  "For phonetic foreign names and terms, even if the original uses Han characters, "+(loanword?"use the established Latin spelling if known, otherwise null.":"use null without a matching dictionary choice."),
   ...(hanja&&loanword?["Cover the whole compound in order. Use established Latin spellings for phonetic foreign names and Hanja for Sino-Korean parts: 도쿄대학→Tokyo大學, not Tokyo or 東京大學. Keep any unconverted part in Hangul."]:[]),
-  ...(hanja?["Proper nouns, including personal names, may use authentic Hanja spellings. Prefer a matching pooled p ID or verified_person_hanja; if none matches, use direct Hanja only when the exact person's identity and real Hanja spelling are reliably known. Never guess a name from its pronunciation. Return null if uncertain."]:[]),
   "Output exactly one {t,c} row per target unless superseded by a validated segmentation repair. c is a matching pooled p ID, an authentic enabled source spelling or JSON null. Results and repair objects follow separate rules."
  ].join('\n');
 }
@@ -70,7 +71,7 @@ function needsOriginAlignment(value){
 }
 
 // A raw model origin is *not* a dictionary-backed etymology.
-export function literalOriginOption(target,choiceId,config={}){
+export function literalOriginOption(target,choiceId,config={},{liveReply=false}={}){
  // Models occasionally quote the JSON null sentinel. Do not turn that
  // mistake into a Latin-script annotation (especially in manual recovery).
  if(typeof choiceId==='string'&&choiceId.toLowerCase()==='null')return null;
@@ -101,15 +102,20 @@ export function literalOriginOption(target,choiceId,config={}){
   replacement:aligned?.replacement||choiceId,entry_id:'experimental:'+type,
   definitions:['实验性模型词源：未经词典核实'],written_form:target.surface,origin_source:'model-unverified',
   ...(aligned?{segments:aligned.segments}:{})};
+ // Only live replies can resolve a rejected pure Hanja literal as KEEP.
+ // Projection checks the source bounds and explicit suffixes before alignment.
+ const onMismatch=()=>liveReply&&type==='hanja'&&!segmented&&/^[가-힣]+$/u.test(target.surface)?
+  target.options?.find(o=>o.type==='keep')||null:null;
  try{
   const projected=projectAnnotation(target.context,{...target,...option});
   if(!projected.length||projected.some(a=>a.start<target.start||a.end>target.end))return null;
   if((type==='hanja'||type==='mixed')&&config.hanjaReadingCheck===true&&
-     validateModelHanjaReadings(target.context,projected.filter(a=>a.type==='hanja')).status==='mismatch')return null;
- }catch{return null;}
+     validateModelHanjaReadings(target.context,projected.filter(a=>a.type==='hanja')).status==='mismatch')return onMismatch();
+ }catch(error){
+  return error?.code==='KRA_HANJA_ALIGNMENT'?onMismatch():null;
+ }
  return option;
 }
-
 
 // Validation diagnostics only; never changes which model origins are accepted.
 export function explainLiteralOriginRejection(target,choiceId,config={}){
