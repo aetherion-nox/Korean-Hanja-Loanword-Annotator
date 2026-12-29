@@ -1,7 +1,7 @@
-name: Stable Web 2.1.1
+name: Stable Web 2.1.3
 on:
   push:
-    branches: [release/web-v2.1.1-stable]
+    branches: [release/web-v2.1.3-stable]
 permissions:
   contents: read
 concurrency:
@@ -12,12 +12,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        product: [web]
+        product: [web, epub, srt]
     uses: ./.github/workflows/product.yml
     with:
       product: ${{ matrix.product }}
   publish:
-    if: startsWith(github.event.head_commit.message, 'Publish stable 2.1.1')
+    if: startsWith(github.event.head_commit.message, 'Publish stable 2.1.3')
     needs: test
     runs-on: ubuntu-24.04
     permissions:
@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for product in web; do
+          for product in epub srt web; do
             version=$(jq -r ".$product" versions.json)
             tag="$product-v$version"
             latest=false
@@ -55,9 +55,15 @@ jobs:
               python3 scripts/release_inputs.py hanja dist/hanja_dict.zip
             fi
             (cd dist && sha256sum *.zip > SHA256SUMS.txt)
-            gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest="$latest" --title "${product^^} v$version · 无本地模型 · 流式写回叠行修复" --notes-file "docs/$tag.md"
+            gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest="$latest" --title "${product^^} v$version · 音译词与汉字对齐处理" --notes-file "docs/$tag.md"
             mv dist "$RUNNER_TEMP/$tag"
             gh release download "$tag" --dir "$RUNNER_TEMP/check-$tag"
             diff -qr "$RUNNER_TEMP/$tag" "$RUNNER_TEMP/check-$tag"
           done
 
+          # Retire only the superseded intermediate builds from this publication.
+          for old in epub-v2.0.8 srt-v2.0.8 web-v2.1.2-stable; do
+            if [[ "$(gh release view "$old" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)" == "f92bad1135a8cef6e88fee3c1146445139eebecd" ]]; then
+              gh release edit "$old" --draft
+            fi
+          done
