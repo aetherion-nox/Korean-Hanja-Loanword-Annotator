@@ -57,7 +57,7 @@ test('duplicate null and identical Hangul rows are the same decision, but a diff
  }
 });
 
-test('manual submission: 13 raw Hangul echoes accepted; only the other 2 wrong choices need retry',async()=>{
+test('manual submission: 13 echoes and one short Hanja keep the source, only the invalid pool ID needs retry',async()=>{
  const ids=['이재명','이재명','이재명','이재명','우','이재명','국힘',
   '조희대','김한수','최교진','국힘','조희대','조선일보'];
  const targets=[
@@ -73,17 +73,18 @@ test('manual submission: 13 raw Hangul echoes accepted; only the other 2 wrong c
  ];
  const first=session.submit({operationId:'hangul-echo',requestId:req.requestId,
   text:JSON.stringify({batch_id:req.requestId,results:rows})});
- assert.equal(first,false,'two invalid answers are still pending');
+ assert.equal(first,false,'the invalid pool ID is still pending');
  const err=events.filter(e=>e.type==='MANUAL_REVIEW_ERROR'&&e.invalidTargetIds).at(-1);
- assert.equal(err.acceptedCount,13);
- assert.deepEqual(err.invalidTargetIds,['t13','t14']);
- assert.equal(err.acceptedRows.length,13);
+ assert.equal(err.acceptedCount,14);
+ assert.deepEqual(err.invalidTargetIds,['t14']);
+ assert.equal(err.acceptedRows.length,14);
  assert.ok(err.acceptedRows.every(row=>row.c===null));
  const repaired=session.submit({operationId:'hangul-echo',requestId:req.requestId,
-  text:JSON.stringify({batch_id:req.requestId,results:[{t:'t13',c:null},{t:'t14',c:null}]})});
+  text:JSON.stringify({batch_id:req.requestId,results:[{t:'t14',c:null}]})});
  assert.equal(repaired,true);
  const completed=await done;
  assert.equal(completed.results.length,15);
+ assert.deepEqual(completed.unalignableHanjaIds,['orig13']);
  assert.ok(completed.results.every(row=>row.c===null));
 });
 
