@@ -8,14 +8,14 @@
 
 | 拡張機能 | 用途 | ZIP を直接ダウンロード | ガイド |
 | --- | --- | --- | --- |
-| ウェブ版 | 韓国語のウェブページで漢字や外来語の原語を本文に表示します。 | [Web v2.1.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip) | [詳しい使い方](apps/web/README.md) |
-| EPUB 版 | 韓国語の電子書籍全体に注釈を付け、章構成を保った EPUB を書き出します。 | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [詳しい使い方](apps/epub/README.md) |
-| SRT 字幕版 | 韓国語・二言語字幕に注釈を付け、タイムコードと他言語の行を残します。 | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [詳しい使い方](apps/srt/README.md) |
+| ウェブ版 | 韓国語のウェブページで漢字や外来語の原語を本文に表示します。 | [Web v2.1.4 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.4-stable/Korean-Web-Annotator-v2.1.4.zip) | [詳しい使い方](apps/web/README.md) |
+| EPUB 版 | 韓国語の電子書籍全体に注釈を付け、章構成を保った EPUB を書き出します。 | [EPUB v2.0.10 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.10/Korean-EPUB-Annotator-v2.0.10.zip) | [詳しい使い方](apps/epub/README.md) |
+| SRT 字幕版 | 韓国語・二言語字幕に注釈を付け、タイムコードと他言語の行を残します。 | [SRT v2.0.10 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.10/Korean-SRT-Annotator-v2.0.10.zip) | [詳しい使い方](apps/srt/README.md) |
 
 ## ウェブ版の選び方
 
-- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 通常の閲覧向けの安定版にはローカル WSD モデルは含まれません。
-- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — プレリリース版には、読みが同じ漢字語の語義を文脈から判別する WSD モデルが含まれます。
+- [Web v2.1.4](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.4-stable) — 通常の閲覧向けの安定版にはローカル WSD モデルは含まれません。
+- [Web v2.2.4](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.4) — プレリリース版には、読みが同じ漢字語の語義を文脈から判別する WSD モデルが含まれます。
 
 **どちらの版でも大規模言語モデル（LLM）による確認を選べます。** 辞書を取り込めば、基本的な注釈はブラウザー内で完結します。文脈から語義を判断したいときは、API で自動確認するか、拡張機能が生成したプロンプトをチャットに貼り付け、回答を拡張機能に戻してください。どちらの方法にも内蔵 WSD モデルは不要です。
 
@@ -45,7 +45,7 @@
 
 作成済み辞書は ZIP を展開して DB を読み込みます。国立国語院の公式 JSON 辞書は ZIP のまま読み込めます。
 
-- [作成済み辞書 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/hanja_dict.zip)
+- [作成済み辞書 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.4-stable/hanja_dict.zip)
 - [公式辞書ダウンロード](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## モデルによる確認（任意）

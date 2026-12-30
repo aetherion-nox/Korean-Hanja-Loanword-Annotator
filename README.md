@@ -8,14 +8,14 @@
 
 | 扩展 | 适用场景 | 直接下载 | 详细指南 |
 | --- | --- | --- | --- |
-| 网页版 | 在韩语网页上边读边看汉字和外来语原词。 | [Web v2.1.1 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/Korean-Web-Annotator-v2.1.1.zip) | [详细说明](apps/web/README.md) |
-| EPUB 版 | 标注整本韩语电子书，保留章节结构并导出 EPUB。 | [EPUB v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.7/Korean-EPUB-Annotator-v2.0.7.zip) | [详细说明](apps/epub/README.md) |
-| SRT 字幕版 | 标注韩语或双语字幕，保留时间轴和其他语言行。 | [SRT v2.0.7 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.7/Korean-SRT-Annotator-v2.0.7.zip) | [详细说明](apps/srt/README.md) |
+| 网页版 | 在韩语网页上边读边看汉字和外来语原词。 | [Web v2.1.4 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.4-stable/Korean-Web-Annotator-v2.1.4.zip) | [详细说明](apps/web/README.md) |
+| EPUB 版 | 标注整本韩语电子书，保留章节结构并导出 EPUB。 | [EPUB v2.0.10 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.10/Korean-EPUB-Annotator-v2.0.10.zip) | [详细说明](apps/epub/README.md) |
+| SRT 字幕版 | 标注韩语或双语字幕，保留时间轴和其他语言行。 | [SRT v2.0.10 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.10/Korean-SRT-Annotator-v2.0.10.zip) | [详细说明](apps/srt/README.md) |
 
 ## 网页版怎么选
 
-- [Web v2.1.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.1-stable) — 正式版不含本地 WSD 模型，适合日常阅读。
-- [Web v2.2.1](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.1) — 预发布版内置 WSD（词义消歧）模型，能根据上下文帮你判断同音汉字词该选哪个义项。
+- [Web v2.1.4](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.4-stable) — 正式版不含本地 WSD 模型，适合日常阅读。
+- [Web v2.2.4](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.4) — 预发布版内置 WSD（词义消歧）模型，能根据上下文帮你判断同音汉字词该选哪个义项。
 
 **两个版本都可以选择使用大语言模型（LLM）**。导入词典后，基础标注可完全在浏览器内完成。需要结合上下文判断词义时，可以通过 API 自动复核，也可以把扩展生成的提示词复制到聊天工具，再将模型回复粘贴回扩展。即使不安装内置 WSD 的预发布版，也能使用这两种方式。
 
@@ -45,7 +45,7 @@
 
 下载预制词典并解压，导入其中的 DB；也可直接导入韩国国立国语院的官方 JSON 词典 ZIP。
 
-- [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.1-stable/hanja_dict.zip)
+- [预制词典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.4-stable/hanja_dict.zip)
 - [官方词典下载](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## 可选：模型审核

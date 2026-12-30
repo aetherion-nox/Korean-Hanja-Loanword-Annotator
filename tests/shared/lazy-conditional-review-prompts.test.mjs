@@ -81,3 +81,18 @@ test('prompt refactor never changes c/n/null and experimental validation rules',
  const origin=validateExperimentalChoices([t],{results:[{t:'t0',c:'韓國'}]},{experimentalHanja:true});
  assert.equal(origin.accepted.length,1);
 });
+
+
+test('direct origins respect source scope without constraining dictionary IDs or disallowing names with internal spaces',()=>{
+ const pattern=/DIRECT ORIGINS ONLY: match the target span/;
+ assert.doesNotMatch(buildReviewInstructions(),pattern);
+ assert.doesNotMatch(buildReviewInstructions({dictionaryCorrectionOnly:true}),pattern);
+ for(const cfg of [{experimentalHanja:true},{experimentalLoanword:true},{experimentalHanja:true,experimentalLoanword:true},{experimentalLoanword:true,dictionaryFree:true},{experimentalLoanword:true,dictionaryCorrectionOnly:true}]){
+  for(const prompt of [buildReviewInstructions(cfg),parseManual(cfg).preamble]){
+   assert.match(prompt,pattern);
+   assert.match(prompt,/context identifies names, never expands them or abbreviations/);
+   if(cfg.experimentalLoanword){assert.match(prompt,/오타니→Ohtani, not Shohei Ohtani/);assert.match(prompt,/Use proper capitalization/);}
+   else assert.doesNotMatch(prompt,/오타니→Ohtani/);
+  }
+ }
+});

@@ -11,6 +11,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from materialize import ROOT, PRODUCTS, materialize
 from release_inputs import BASELINES
+from kiwi_runtime import install as install_kiwi, verify_zip as verify_kiwi_zip
 
 INPUTS = {
     "web": ("Korean-Web-Annotator", "fda598596012679eb33cd7229447372e604f398ca14295e2b4dd9784b96a0c86"),
@@ -50,6 +51,7 @@ def prepare(product, runtime, stage):
     _, expected = INPUTS[product]
     materialize(product, stage)
     hydrate(runtime, (BASELINES[product][2], expected), stage)
+    install_kiwi(stage)
     if product == "epub":
         args = ["npm", "ci", "--no-audit", "--no-fund", "--ignore-scripts"]
         if os.environ.get("KRA_NPM_CACHE"):
@@ -96,7 +98,7 @@ def build(product, stage, output):
         required.update(manifest.get("action", {}).get("default_icon", {}).values())
         missing = required - {file.removeprefix(prefix+"/") for file in files}
         assert not missing, missing
-        assert release.getinfo(f"{prefix}/runtime/models/cong.mdl").file_size == 75854705
+        verify_kiwi_zip(release, prefix)
         assert json.loads(release.read(f"{prefix}/manifest.json"))["version"] == version
     with dest.open("rb") as artifact:
         print(dest, hashlib.file_digest(artifact, "sha256").hexdigest())

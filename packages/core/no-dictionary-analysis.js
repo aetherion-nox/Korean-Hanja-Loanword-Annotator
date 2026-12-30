@@ -3,7 +3,7 @@
 // dictionary entries or automatically converts any text.
 export const NO_DICTIONARY_IDENTITY=Object.freeze({
  ready:true,dictionary_free:true,
- engine_version:'kiwi-wasm-no-dictionary-v2-null-origin',
+ engine_version:'kiwi-wasm-no-dictionary-v3-null-origin-0.26.0',
  dictionary_fingerprint:'no-external-dictionary-v1',
  dictionary_metadata:{source_filename:'未提供外部词典（Kiwi + 实验性 LLM）',
   data_version:'no-external-dictionary-v1',total_entries:0,total_senses:0}
