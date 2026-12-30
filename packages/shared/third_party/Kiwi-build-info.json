@@ -1,40 +1,41 @@
 {
   "engine": {
     "package": "kiwi-nlp",
-    "version": "0.24.1",
-    "url": "https://registry.npmjs.org/kiwi-nlp/-/kiwi-nlp-0.24.1.tgz",
-    "integrity": "sha512-vQ8xmThxDoKOguKixaGR+pwP9cv0RpDbLGue+BPU5hLppJjr4t5PT9v07HRCDCiEQknWl1fIdZ/6wSAIbxfgUw=="
+    "version": "0.26.0",
+    "url": "https://registry.npmjs.org/kiwi-nlp/-/kiwi-nlp-0.26.0.tgz",
+    "integrity": "sha512-XRnrMIy2SOL2RJDiosjq6sfGHF9VJ/e6bBDnRWjnCDn6Vue8rmPcy1gIVBdzmKhpGqKH0axGldDBKbgYZ15/TQ=="
   },
   "model": {
-    "release": "v0.24.1",
-    "url": "https://github.com/bab2min/Kiwi/releases/download/v0.24.1/kiwi_model_v0.24.1_base.tgz",
-    "digest": "sha256:50d163e1af817444ef21f7ec5ea07ef69fb347282d57a6b49260f2039d4dc346"
+    "release": "v0.26.0",
+    "url": "https://github.com/bab2min/Kiwi/releases/download/v0.26.0/kiwi_model_v0.26.0_base.tgz",
+    "digest": "sha256:544210d3570ab29d7de1bc9b0f386a7bc1858c795a7ae0db7b0000671aabe198"
   },
   "bundled_files": {
-    "runtime/kiwi/build/kiwi-wasm.d.ts": "5140ae5199c261211ec95aa7946670adac7845dba3805212f0e0070bb0db76b6",
-    "runtime/kiwi/build/kiwi-wasm.js": "a23768a18b24dcbfd6a70bb4475ecaff6ff239d7f30d849211ea7954eda5f988",
-    "runtime/kiwi/build-args.d.ts": "a269c529770262c85f4a2e9f8bd619335d6783c19b54903c7f84a836feff516a",
+    "runtime/kiwi/build-args.d.ts": "b4161481223eadf21b720f6433337378b33f3e3cbc126429f146bf04f9e85fcc",
     "runtime/kiwi/build-args.js": "49bfbc0d7089c32ec4cea2d67165ee31363737dabd72a6bfa3396bfd0b79e144",
+    "runtime/kiwi/build/kiwi-wasm.d.ts": "5140ae5199c261211ec95aa7946670adac7845dba3805212f0e0070bb0db76b6",
+    "runtime/kiwi/build/kiwi-wasm.js": "377f8265589c1e2348ab8f34b220d9dff6ba12a3e7dc3fa35f4061e2a564aca9",
     "runtime/kiwi/index.d.ts": "bc6639f3788a6de35e40777079ec6bae0ea9de98bbfffd00ae2e7114a937d389",
     "runtime/kiwi/index.js": "bc6639f3788a6de35e40777079ec6bae0ea9de98bbfffd00ae2e7114a937d389",
     "runtime/kiwi/kiwi-api.d.ts": "060c5f651c822828ead52f12c2a3b21a27d890ca0b9b960984125d2fa689d07e",
     "runtime/kiwi/kiwi-api.js": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
     "runtime/kiwi/kiwi-builder.d.ts": "d444ffb54d4d26b339883ad0042b7cb9168b2ed191e1804c41430c002076068b",
     "runtime/kiwi/kiwi-builder.js": "9a4e5fbdfce29e7a7eb7ab5d2a366405d804da4ee49a826d9ccc924ff636cb74",
-    "runtime/kiwi/kiwi-wasm.wasm": "21acf80b3af81a17f975a1d3fcb0d2ab9b499acd72283f9cc6fd09b96110a425",
-    "runtime/kiwi/kiwi.d.ts": "53e6a1e18bc90843d72fa0b641f17c221dcbfa2f7ebb33c38dfcb72595de41c5",
-    "runtime/kiwi/kiwi.js": "e66c96d0cf120db2eff475484e1b93561e7b9fe64ebea67df0c7b92230c7118e",
-    "runtime/kiwi/package.json": "8f739ba23636a56022cec381bfeae9f0b6807912bdf373d1930c2ed8352ddf9e",
+    "runtime/kiwi/kiwi-wasm.wasm": "5a02565479414789cd6023f226dc9a041c9f6ae2972a4e26c5f909c8351ec976",
+    "runtime/kiwi/kiwi.d.ts": "ebc95644021d9d6976381029edb63c7b437487d7eb618a6d0093f0e711ed0b81",
+    "runtime/kiwi/kiwi.js": "5d492138aa4051a7d62400fa9b874ec0d93278d29122392abc0539377b74328a",
+    "runtime/kiwi/package.json": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
     "runtime/kiwi/util.d.ts": "360869ad1da7009600cb0a601c27cd38a4807ceaa695897cb06869be55307d63",
     "runtime/kiwi/util.js": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
-    "runtime/models/combiningRule.txt": "4f78771daa3dd8a52aa0b5c8824396578ece8e8bbaa11cf3add82721b046bc15",
-    "runtime/models/cong.mdl": "5f64105e45f04e5313f41c0ff1db5fe629780c8076c4a6fd3b1b2cf78c2cc934",
-    "runtime/models/default.dict": "d4293e44b2588d0c3aabbce607a0f41ad3534abd31b34139847b127254e01549",
+    "runtime/models/combiningRule.txt": "1112352ac78802681e28b5598ad632ee499ea699f6b054132133b716bf029040",
+    "runtime/models/cong.mdl": "0e70b8a3b89d57a4322d5242b474010ec6e5885f0e4358d3a4dfa94f90c68da2",
+    "runtime/models/contraction.dict": "12e0e65c682d78e3aeb319b2fa1984a4c4ae9c0b2dadfd427a247ba6f2c99d14",
+    "runtime/models/default.dict": "a9dddf06a6e45cdea7b76839ca3d7ecfe25682da6240bd17e586cc3cc85129b6",
     "runtime/models/dialect.dict": "bb6f0ab37dbfcc0fd33dc679121218d24725ae438f31bb362f9b24703e93cda2",
     "runtime/models/extract.mdl": "a0c92ffc051e43ae497845cdb8d4c8b9e2f359893cb55c67279c76d1d531ee17",
     "runtime/models/multi.dict": "e9eff7712d163b214c750333a5d388ab77b50ec386ae55b360babcd24c0c3195",
     "runtime/models/nounchr.mdl": "4b687e36836dd60dcb7addcfcf369ac082b339bab76549574ac1ce2b7ccd6836",
-    "runtime/models/sj.morph": "d0af27b3863799cc2058f66c8058cb2bc0d16e8ae0daaf42c7739b4e375523d7",
+    "runtime/models/sj.morph": "88c52a41fccdd2a14734f4d24cada7eea9ca9e2b940acfc37a28635c67bf7ae6",
     "runtime/models/typo.dict": "aa15e48fcd32886441fc1ff9719a3109d3192e91d4b67efbd64260610d68322d"
   }
 }

@@ -8,9 +8,28 @@
 
 | 擴充功能 | 適用情境 | 直接下載 | 詳細指南 |
 | --- | --- | --- | --- |
-| 網頁版 | 閱讀韓語網頁時直接查看漢字和外來語原詞。 | [Web v2.0.6 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/Korean-Web-Annotator-v2.0.6.zip) | [詳細說明](apps/web/README.md) |
-| EPUB 版 | 標註整本韓語電子書，保留章節結構並匯出 EPUB。 | [EPUB v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.0/Korean-EPUB-Annotator-v2.0.0.zip) | [詳細說明](apps/epub/README.md) |
-| SRT 字幕版 | 標註韓語或雙語字幕，保留時間軸和其他語言行。 | [SRT v2.0.0 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.0/Korean-SRT-Annotator-v2.0.0.zip) | [詳細說明](apps/srt/README.md) |
+| 網頁版 | 閱讀韓語網頁時直接查看漢字和外來語原詞。 | [Web v2.1.4 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.4-stable/Korean-Web-Annotator-v2.1.4.zip) | [詳細說明](apps/web/README.md) |
+| EPUB 版 | 標註整本韓語電子書，保留章節結構並匯出 EPUB。 | [EPUB v2.0.10 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/epub-v2.0.10/Korean-EPUB-Annotator-v2.0.10.zip) | [詳細說明](apps/epub/README.md) |
+| SRT 字幕版 | 標註韓語或雙語字幕，保留時間軸和其他語言行。 | [SRT v2.0.10 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/srt-v2.0.10/Korean-SRT-Annotator-v2.0.10.zip) | [詳細說明](apps/srt/README.md) |
+
+## 網頁版怎麼選
+
+- [Web v2.1.4](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.1.4-stable) — 正式版不含本機 WSD 模型，適合日常閱讀。
+- [Web v2.2.4](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/tag/web-v2.2.4) — 預覽版內建 WSD（詞義消歧）模型，能依上下文判斷同音漢字詞的義項。
+
+**兩個版本都可選用大型語言模型（LLM）**。匯入詞典後，基本標註可完全在瀏覽器內完成。需要依上下文判斷詞義時，可透過 API 自動複核，也可將擴充功能產生的提示詞複製到聊天工具，再貼回模型的回覆。兩種方式都不需要內建 WSD。
+
+> **首次標註整頁**
+>
+> 第一次點選「一鍵標註整頁」時，瀏覽器可能需要一些時間載入斷詞引擎和詞典資料。請保持頁面開啟，無須重複點選。載入後通常會快許多。
+
+### 模型來源
+
+[Hanja-WSD Base (run6)](https://huggingface.co/LinkinShan/hanja-wsd-base) · [Evsio0n/hanja-wsd](https://github.com/Evsio0n/hanja-wsd) · [轉換說明](tools/hanja-wsd/NOTICE.md)
+
+原模型及方法由 Qifeng Xu 提供。本專案將模型轉換為瀏覽器可用的 INT8 權重和 ONNX 計算圖。
+
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) — 僅限非商業使用，散布時須署名並以相同方式分享。
 
 ## 和彈出式詞典有什麼不同？
 
@@ -26,7 +45,7 @@
 
 下載預製詞典並解壓縮，匯入其中的 DB；也可以直接匯入韓國國立國語院的官方 JSON 詞典 ZIP。
 
-- [預製詞典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.0.6-stable/hanja_dict.zip)
+- [預製詞典 ZIP](https://github.com/aetherion-nox/Korean-Hanja-Loanword-Annotator/releases/download/web-v2.1.4-stable/hanja_dict.zip)
 - [官方詞典下載](https://krdict.korean.go.kr/download/downloadPopup)
 
 ## 選用：模型複核
