@@ -33,6 +33,13 @@ export function protectRepeatedArticleNames(text,analysis){
   confirmed.add(t.form);
  }
  const names=new Set();
+ // Role titles often repeat the same name. Scan once per distinct name
+ // in this paragraph, without retaining source text across requests.
+ const byName=new Map();
+ const occurrencesOf=name=>{
+  if(!byName.has(name))byName.set(name,matches(text,name));
+  return byName.get(name);
+ };
  // One NNP tag can itself be wrong. Require independent identity evidence:
  // an adjacent confirmed full name, or an explicit human role title.
  const byStart=new Map(tokens.filter(t=>t.tag==='NNP').map(t=>[t.start,t]));
@@ -45,7 +52,7 @@ export function protectRepeatedArticleNames(text,analysis){
   return next?.form===following[1]&&next?.end===position+following[1].length;
  };
  for(const name of confirmed){
-  const occurrences=matches(text,name);
+  const occurrences=occurrencesOf(name);
   if(occurrences.length>=3&&occurrences.some(followedByPersonName))
    names.add(name);
  }
@@ -53,21 +60,29 @@ export function protectRepeatedArticleNames(text,analysis){
  // independent name evidence even when Kiwi splits every occurrence.
  for(const found of text.matchAll(PERSON_ROLE)){
   const name=found[1];
-  if(matches(text,name).length>=2)names.add(name);
+  if(occurrencesOf(name).length>=2)names.add(name);
  }
  if(!names.size)return {analysis,protectedCount:0,names:[]};
- const ranges=[...names].flatMap(name=>matches(text,name));
- if(!ranges.length)return {analysis,protectedCount:0,names:[]};
+ // Keep every exact boundary, including shorter names at the same
+ // position. The prefix maximum tests overlaps with split targets too.
+ const endsByStart=new Map(),maxEnd=new Uint32Array(text.length+1);
+ for(const name of names)for(const [a,b] of occurrencesOf(name)){
+  if(!endsByStart.has(a))endsByStart.set(a,[]);
+  endsByStart.get(a).push(b);
+  maxEnd[a+1]=Math.max(maxEnd[a+1],b);
+ }
+ for(let i=1;i<maxEnd.length;i++)maxEnd[i]=Math.max(maxEnd[i-1],maxEnd[i]);
  let protectedCount=0;
  const targets=analysis.targets.map(t=>{
-  if(!ranges.some(([a,b])=>t.start<b&&a<t.end))return t;
+  if(maxEnd[t.end]<=t.start)return t;
+  const ends=endsByStart.get(t.start)||[];
   // Only verified personal-name spellings may still compete. Dictionary
   // common-word homographs (even if phonetically identical) do not prove
   // a person's name, and a fragment crossing the name boundary is unsafe.
   const permitted=t.options.filter(o=>
    o.type==='keep'||
-   (o.type==='hanja'&&ranges.some(([a,b])=>{
-    if(a!==t.start)return false;
+   (o.type==='hanja'&&ends.some(b=>{
+    const a=t.start;
     const name=text.slice(a,b),suffix=t.surface.slice(b-a);
     if(!t.surface.startsWith(name)||!NAME_SUFFIXES.has(suffix))return false;
     // A source author explicitly wrote Hangul(漢字) earlier; this trusted
@@ -80,7 +95,7 @@ export function protectRepeatedArticleNames(text,analysis){
    })));
   // Mark existing targets that split or cross a corroborated name. A raw
   // Hanja answer must not bypass the complete-name guard. Do not add targets.
-  const protected_name_boundary=!ranges.some(([a,b])=>a===t.start&&b===t.end);
+  const protected_name_boundary=!ends.includes(t.end);
   if(permitted.length===t.options.length&&!protected_name_boundary)return t;
   protectedCount++;
   return {...t,suspected_person_name:true,article_name_evidence:true,

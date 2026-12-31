@@ -30,7 +30,10 @@ test('popup persistent control is conditional, disables temporary control and sa
  assert.match(src,/storage\.local\.set\(\{persistentForceRegenerate:/);
 });
 test('protected-person target generation and repair guards remain in place',()=>{
- assert.match(read('python/backend/analysis.py'),/overlaps_proper_noun\(a,b,protected_names\+dictionary_names\+suspect_ranges\+conflicting_ranges\):continue/);
+ const engine=read('python/backend/analysis.py');
+ assert.match(engine,/blocked_for_local=protected_names\+conflicting_ranges\+suspect_ranges/);
+ assert.match(engine,/audit_guard=_SpanIndex\(blocked_for_local\+dictionary_names\)/);
+ assert.match(engine,/if audit_guard\.overlaps\(a,b\):continue/);
  assert.match(read('repair-validation-core.js'),/choice_id!==null&&protectedRange/);
 });
 
@@ -50,4 +53,28 @@ test('repeated-name protection keeps partial names blocked without adding review
  assert.equal(fragment.options.length,1);
  assert.equal(literalOriginOption(fragment,'民',{experimentalHanja:true}),null);
  assert.equal(literalOriginOption({...whole,suspected_person_name:true},'民洙',{experimentalHanja:true}).replacement,'民洙');
+});
+
+test('article-name index preserves exact, partial and adjacent spans after astral characters',async()=>{
+ const {protectRepeatedArticleNames}=await import('../article-name-consistency.js');
+ const text='😀 김민수 교수와 김민수 박사가 만났다. '.repeat(120);
+ const targets=[];
+ const options=[{type:'keep'},{type:'hanja',replacement:'金民秀'}];
+ for(const m of text.matchAll(/김민수/gu)){
+  const start=m.index;
+  const add=(a,b)=>targets.push({start:a,end:b,surface:text.slice(a,b),options});
+  add(start-1,start);
+  add(start,start+3);
+  add(start+1,start+3);
+  add(start+3,start+4);
+ }
+ const result=protectRepeatedArticleNames(text,{targets,repair_context:{kiwi_tokens:[]}});
+ assert.equal(result.protectedCount,480);
+ result.analysis.targets.forEach((t,i)=>{
+  if(i%4===0||i%4===3)assert.equal(t,targets[i]);
+  else {
+   assert.deepEqual(t.options,[options[0]]);
+   assert.equal(!!t.protected_name_boundary,i%4===2);
+  }
+ });
 });

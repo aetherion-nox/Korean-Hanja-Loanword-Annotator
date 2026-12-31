@@ -291,14 +291,6 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
    if(sentence.referenceContext)
     analysis={...analysis,targets:analysis.targets.map(t=>({...t,reference_context:sentence.referenceContext}))};
   }
-  // Optional translated subtitles are model-only evidence; never let these
-  // lines enter Korean tokenization, dictionary matching, offsets or glossary.
-  if(sentence.referenceContext!==undefined){
-   if(typeof sentence.referenceContext!=='string'||sentence.referenceContext.length>1400)
-    throw Error('Invalid auxiliary subtitle review context');
-   if(sentence.referenceContext)
-    analysis={...analysis,targets:analysis.targets.map(t=>({...t,reference_context:sentence.referenceContext}))};
-  }
   stats.experimental_hanja_audit_reviewable+=analysis.targets.filter(t=>t.experimental_hanja_audit===true).length;
   work.push({sentence,analysis,localKey,repairs:[],sessionHanjaUsed});
  }
@@ -442,6 +434,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
  ]);
  const articleLookup=config&&!bypassCache&&!maskedDictionary&&message.articleCacheIdentity ?
   createArticleReviewLookup(work,await articleCacheScope(message.articleCacheIdentity),cache):null;
+ const hasReference=work.some(x=>x.sentence.referenceContext!==undefined);
  let mixedContinuation=false,modelCacheMisses=0,modelCacheRejected=0,articleCacheHits=0;
  for(const [index,item] of work.entries()){
   const {analysis}=item;
@@ -460,7 +453,7 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
   // model result for this paragraph outside the occurrence-bound pipeline.
   if(config && item.reviewableTargets.length){
    if(!item.sessionHanjaUsed){
-    item.reviewKey=paragraphReviewKey(work,index,fingerprint,message.restrictToSelection===true);
+    item.reviewKey=paragraphReviewKey(work,index,fingerprint,message.restrictToSelection===true,hasReference);
     const cached=!bypassCache&&cache.get(item.reviewKey);
     let restored=cached&&restoreParagraphReview(item,cached,config,message.restrictToSelection===true);
     const nearby=!restored&&articleLookup?.find(item.reviewKey,index);
@@ -631,9 +624,12 @@ export async function runSentencePipeline(message,post,{signal,analyze=analyzeLo
    batch.items.flatMap((item,i)=>item.result.unresolved.map((target,j)=>targetWire(`b${i}t${j}`,item,target)));
   const repairScopes=new Map();
   if(smartSegmentation)for(const [id,{item}] of owners){
+   // The same sentence can own thousands of targets across several batches.
+   // Only the read-only list is shared, not the per-ID scope object.
+   item.repairTargets??=item.analysis.targets.filter(t=>!t.scan_only);
    repairScopes.set(id,{
     text:item.sentence.text,
-    allTargets:item.analysis.targets.filter(t=>!t.scan_only),
+    allTargets:item.repairTargets,
     localAnnotations:item.analysis.annotations,
     protected_ranges:item.analysis.repair_context?.protected_ranges||[],
     selected:message.restrictToSelection===true?item.sentence.selected||[]:null,

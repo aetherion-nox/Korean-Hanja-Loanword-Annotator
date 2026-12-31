@@ -78,13 +78,15 @@ def is_person_biography(definition):
 def is_dictionary_person(record):
     if not isinstance(record,dict):return False
     if record.get('dictionary_person') is True:return True
-    if any(_CATEGORY_PERSON.search(str(record.get(key) or ''))
-           for key in ('subject_category','semantic_category')):return True
-    definitions=record.get('definitions') or []
-    if isinstance(definitions,str):definitions=[definitions]
+    for key in ('subject_category','semantic_category'):
+        value=record.get(key)
+        if value and _CATEGORY_PERSON.search(str(value)):return True
     preview=record.get('definition_preview')
-    return any(is_person_biography(definition) for definition in
-               ([preview] if preview else [])+list(definitions))
+    if preview and is_person_biography(preview):return True
+    definitions=record.get('definitions')
+    if not definitions:return False
+    if isinstance(definitions,str):return is_person_biography(definitions)
+    return any(is_person_biography(definition) for definition in definitions)
 
 
 def is_dictionary_ordinary(record):

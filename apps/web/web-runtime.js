@@ -65,6 +65,20 @@ export async function createTokenizer(){
     return byText.get(text);
    }};
   },
+  async pipeline(texts){
+   // Overlap the tail's Kiwi work with dictionary analysis of the head.
+   // Never send speculative text from a future request or duplicate work.
+   const chars=texts.reduce((n,text)=>n+text.length,0);
+   if(texts.length<3||chars<240||new Set(texts).size!==texts.length)return null;
+   let split=0,head=0;
+   while(head<chars/3)head+=texts[split++].length;
+   if(split===texts.length||head>chars*0.8)return null;
+   const first=await this.batch(texts.slice(0,split));
+   // Convert rejection immediately, even if the main worker is still busy
+   // inside synchronous WASM. A failed tail uses the same local fallback.
+   const rest=this.batch(texts.slice(split)).catch(()=>null);
+   return {first,split,rest};
+  },
   close(){worker.terminate();}
  };
 }

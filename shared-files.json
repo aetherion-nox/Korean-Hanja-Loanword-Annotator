@@ -1048,5 +1048,21 @@
       "epub",
       "srt"
     ]
+  },
+  "tests/shared/test_kiwi_positions.py": {
+    "target": "tests/test_kiwi_positions.py",
+    "products": [
+      "web",
+      "epub",
+      "srt"
+    ]
+  },
+  "tests/shared/analysis-budget.test.mjs": {
+    "target": "tests/analysis-budget.test.mjs",
+    "products": [
+      "web",
+      "epub",
+      "srt"
+    ]
   }
 }
