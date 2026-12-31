@@ -10,6 +10,7 @@ Uses local, explainable heuristics based on:
 
 from typing import List, Dict, Optional, Tuple, Any
 from dataclasses import dataclass, field
+from functools import lru_cache
 from app.services.quantity import is_dependent_noun
 
 
@@ -125,13 +126,11 @@ class DisambiguationService:
             # 3. Context collocation match from dictionary
             if context_forms and cs.origin_raw:
                 for ctx in context_forms:
-                    key = (cs.written_form, ctx)
-                    if key in self._collocations:
-                        expected_orig = self._collocations[key]
-                        if expected_orig and (expected_orig in cs.origin_raw or cs.origin_raw in expected_orig):
-                            cs.score += 0.25
-                            cs.reasons.append(f'collocation_match({ctx}->{expected_orig})')
-                            break
+                    expected_orig = self._collocations.get((cs.written_form, ctx))
+                    if expected_orig and (expected_orig in cs.origin_raw or cs.origin_raw in expected_orig):
+                        cs.score += 0.25
+                        cs.reasons.append(f'collocation_match({ctx}->{expected_orig})')
+                        break
 
             # Numeric context plus explicit dependent POS is sufficient evidence
             # for this bonus; gloss wording and legacy unit_usage are irrelevant.
@@ -245,7 +244,11 @@ class DisambiguationService:
         else:
             return None, 'ambiguous'
 
-    def _pos_matches(self, kiwi_tag: str, dict_pos: str) -> Optional[bool]:
+    # Compatibility depends only on the two labels, never on text, scores
+    # or dictionary contents. Do not retain a service or its collocations.
+    @staticmethod
+    @lru_cache(maxsize=512)
+    def _pos_matches(kiwi_tag: str, dict_pos: str) -> Optional[bool]:
         if is_dependent_noun(dict_pos):
             dict_pos = '의존 명사'
         if dict_pos not in _POS_MAP:return None

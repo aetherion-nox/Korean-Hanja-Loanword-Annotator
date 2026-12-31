@@ -7,7 +7,7 @@ from bisect import bisect_left, bisect_right
 from pathlib import Path
 from backend.bootstrap import ensure_environment
 from backend.offsets import to_utf16
-from backend.proper_nouns import proper_noun_ranges, overlaps_proper_noun, surname_name_evidence, dictionary_name_evidence, is_dictionary_person
+from backend.proper_nouns import proper_noun_ranges, surname_name_evidence, dictionary_name_evidence, is_dictionary_person
 from backend.name_homographs import homograph_target, surname_ambiguity_target
 from backend.loanwords import is_nonconversion_origin, nonconversion_options
 ensure_environment()
@@ -388,6 +388,8 @@ class Engine:
         phase('mixed','done',mixedTargetCount=len(mixed['targets']))
         phase('target_choices','start')
         annotations=list(mixed['annotations']); reviews=[]; occupied=list(mixed['ranges']); rejected=0
+        blocked_index=_SpanIndex(blocked_for_local)
+        proper_index=_SpanIndex(proper_ranges)
         mixed_index=_SpanIndex(mixed['ranges'])
         occupied_index=_OccupiedIndex(occupied)
         def valid(start,end,surface):return isinstance(start,int) and isinstance(end,int) and 0<=start<end<=len(text) and text[start:end]==surface
@@ -395,13 +397,13 @@ class Engine:
         for segment_idx,s in enumerate(segments):
             if long_progress and segment_idx and not (segment_idx & 127):
                 checkpoint('target_choices','segments',segment_idx,len(segments))
-            if overlaps_proper_noun(s.start,s.end,blocked_for_local):continue
+            if blocked_index.overlaps(s.start,s.end):continue
             if s.status not in ('converted','ambiguous'):continue
             if mixed_index.overlaps(s.start,s.end):continue
             if not valid(s.start,s.end,s.original):rejected+=1;continue
             excluded_entries=excluded_person_entries.get((s.start,s.end),())
             if (s.status=='converted' and s.matched_entry_id not in excluded_entries
-                    and not review_conversions and not overlaps_proper_noun(s.start,s.end,proper_ranges)):
+                    and not review_conversions and not proper_index.overlaps(s.start,s.end)):
                 if not safe_replacement(s.display_text) or occupied_index.overlaps(s.start,s.end):rejected+=1;continue
                 occupied.append((s.start,s.end))
                 occupied_index.add(s.start,s.end)
@@ -428,7 +430,7 @@ class Engine:
             if occupied_index.overlaps(start,end):continue
             for c in candidates:
                 replacement=c.get('replacement')
-                if (not review_conversions and not overlaps_proper_noun(start,end,proper_ranges) and not c.get('is_reliable')) or not safe_replacement(replacement):continue
+                if (not review_conversions and not proper_index.overlaps(start,end) and not c.get('is_reliable')) or not safe_replacement(replacement):continue
                 # Preserve inflected Korean suffixes using unchanged upstream display builder.
                 token=review_tokens.get((start,end))
                 if token is not None:
@@ -479,7 +481,12 @@ class Engine:
         token_entries=None
         if modes.get('loanword',False):
             from backend.loanwords import collect, merge_targets
-            token_entries=await self.lookup_entries([t.form for t in tokens],filter_people=filter_dictionary_people)
+            # collect() skips these classes before reading entries. Keep
+            # nominal forms for the independent experimental Hanja audit.
+            forms=[t.form for t in tokens if t.tag.split('-')[0] in {'NNG','NNP'} or not (
+                getattr(t,'is_particle',False) or getattr(t,'is_punct',False) or
+                getattr(t,'is_verb_stem',False))]
+            token_entries=await self.lookup_entries(forms,filter_people=filter_dictionary_people)
             entries=token_entries
             # Whole-entry owned words already contain all sibling origins in every mode.
             # Disabled Hanja annotations must not block ordinary loanword lookup.
@@ -511,6 +518,10 @@ class Engine:
             covered=_SpanIndex([(t['start'],t['end']) for t in targets]+
                                [(a['start'],a['end']) for a in annotations])
             dictionary_name_spans=set(dictionary_names)
+            # Preserve the first token on overlapping Kiwi analyses.
+            first_at = {}
+            for token in tokens:
+                first_at.setdefault(token.start, token)
             for token in tokens:
                 a=token.start;b=a+token.length
                 if token.tag.split('-')[0]!='NNP' and (a,b) not in dictionary_name_spans:continue
@@ -520,7 +531,7 @@ class Engine:
                 # Never take only one component of a longer lexical word.
                 if a and '가'<=text[a-1]<='힣':continue
                 if b<len(text) and '가'<=text[b]<='힣':
-                    right=next((t for t in tokens if t.start==b),None)
+                    right=first_at.get(b)
                     if right is None or not right.tag.startswith('J'):continue
                 start=to_utf16(text,a);end=to_utf16(text,b)
                 if covered.overlaps(start,end):continue
@@ -537,6 +548,7 @@ class Engine:
         if (self.dictionary is not None and modes.get('experimentalHanjaAudit',False)
                 and modes.get('hanja',False)):
             candidates=[]
+            audit_guard=_SpanIndex(blocked_for_local+dictionary_names)
             audit_occupied=_SpanIndex([(t['start'],t['end']) for t in targets]+
                                       [(x['start'],x['end']) for x in annotations])
             for token in tokens:
@@ -545,7 +557,7 @@ class Engine:
                 if not (0<=a<b<=len(text)):continue
                 word=text[a:b]
                 if not 2<=len(word)<=8 or not re.fullmatch(r'[가-힣]+',word) or token.form!=word:continue
-                if overlaps_proper_noun(a,b,protected_names+dictionary_names+suspect_ranges+conflicting_ranges):continue
+                if audit_guard.overlaps(a,b):continue
                 start=to_utf16(text,a);end=to_utf16(text,b)
                 if audit_occupied.overlaps(start,end):continue
                 candidates.append((token,a,b,word,start,end))

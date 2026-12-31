@@ -5,14 +5,14 @@ import {stableCacheStringify} from './session-cache.js';
 
 // Paragraph-local identity: do not depend on transient frame/sentence IDs,
 // batch layout or the rest of the page. Keep exact source and candidate data.
-export function paragraphReviewKey(work,index,fingerprint,restrictToSelection=false){
+export function paragraphReviewKey(work,index,fingerprint,restrictToSelection=false,hasReference=work.some(x=>x.sentence.referenceContext!==undefined)){
  const item=work[index],sentence=item.sentence;
  const neighbors=[work[index-1]?.sentence.text??null,work[index+1]?.sentence.text??null];
  const targets=item.analysis.targets.map(({context,repair_context,repair_sentence_key,...target})=>target);
  return stableCacheStringify(['paragraph-review-v1',item.localKey,fingerprint,targets,
   item.analysis.annotations,item.analysis.repair_context??null,neighbors,
   sentence.adjacentContext??null,restrictToSelection?sentence.selected??[]:null,
-  ...(work.some(x=>x.sentence.referenceContext!==undefined)?[[work[index-1]?.sentence.referenceContext??null,sentence.referenceContext??null,work[index+1]?.sentence.referenceContext??null]]:[])]);
+  ...(hasReference?[[work[index-1]?.sentence.referenceContext??null,sentence.referenceContext??null,work[index+1]?.sentence.referenceContext??null]]:[])]);
 }
 // Preserve identity-bearing query parameters and SPA routes.
 function normalizeArticleUrl(value){

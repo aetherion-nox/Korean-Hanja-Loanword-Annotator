@@ -114,9 +114,14 @@ def merge_targets(text,targets):
     encoded=text.encode('utf-16-le')
     def slice16(start,end):return encoded[2*start:2*end].decode('utf-16-le')
     groups=[]
+    group_end=None
     for target in sorted(targets,key=lambda t:(t['start'],t['end'])):
-        if not groups or target['start']>=max(t['end'] for t in groups[-1]):groups.append([target])
-        else:groups[-1].append(target)
+        if not groups or target['start']>=group_end:
+            groups.append([target])
+            group_end=target['end']
+        else:
+            groups[-1].append(target)
+            group_end=max(group_end,target['end'])
     merged=[]
     for i,group in enumerate(groups):
         start=min(t['start'] for t in group);end=max(t['end'] for t in group)
@@ -127,7 +132,8 @@ def merge_targets(text,targets):
                 if option['type']=='nonconversion' and (target['start']!=start or target['end']!=end):continue
                 choice=dict(option)
                 choice['choice_id']=f'c{len(options)-1}'
-                choice['replacement']=slice16(start,target['start'])+option['replacement']+slice16(target['end'],end)
+                if target['start']!=start or target['end']!=end:
+                    choice['replacement']=slice16(start,target['start'])+option['replacement']+slice16(target['end'],end)
                 options.append(choice)
         merged.append(dict(target_id=f't{i}',start=start,end=end,surface=surface,context=text,options=options))
     return merged

@@ -58,7 +58,11 @@ class _BucketMap:
         self.compressed = self.count < 0
         if self.compressed:
             self.count = -1-self.count
-        self.read = lru_cache(maxsize=96)(self._read)
+        # Keep small collocation/alias tables hot. Even a short article can
+        # touch every bucket. Large and compressed maps retain the old bound.
+        capacity = 256 if (not self.compressed and kind in ('pairs', 'aliases')
+                           and self.count <= 3072 and self.offsets[-1]-self.offsets[0] <= 131072) else 96
+        self.read = lru_cache(maxsize=capacity)(self._read)
 
     def __bool__(self):
         return bool(self.count)
@@ -84,10 +88,9 @@ class _BucketMap:
         return self.read(_bucket(key, len(self.offsets)-1))[key]
 
     def get(self, key, default=None):
-        try:
-            return self[key]
-        except KeyError:
-            return default
+        # Most (word, context) combinations are absent. Avoid raising a
+        # Python exception on every negative dictionary probe.
+        return self.read(_bucket(key, len(self.offsets)-1)).get(key, default)
 
     def __contains__(self, key):
         return self.get(key) is not None
@@ -538,7 +541,7 @@ async def analyze_json(text, modes, db_path=None): return json.dumps(await analy
 async def status_json(db_path=None): return json.dumps(await status(db_path),ensure_ascii=False)
 def import_dictionary_json(zip_path, db_path=None): return json.dumps(import_dictionary(zip_path,db_path),ensure_ascii=False)
 
-async def request(raw):
+async def request(raw, join_at=0, join_tokens=None):
     message = json.loads(raw) if isinstance(raw,str) else raw
     action = message.get('action')
     if action in ('import','import-db'):
@@ -588,6 +591,10 @@ async def request(raw):
         async def run_batch():
             results=[]
             for index,text in enumerate(texts,1):
+                # Only the Web tokenizer can run ahead. Keep one SQLite
+                # connection, original batch indices and the same source order.
+                if join_tokens is not None and index == join_at + 1:
+                    await join_tokens()
                 _report_progress({'stage':'analysis-paragraph','event':'start',
                                   'batchIndex':index,'batchTotal':len(texts),
                                   'sentenceCharacters':len(text)})

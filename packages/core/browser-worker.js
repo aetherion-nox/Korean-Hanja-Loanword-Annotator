@@ -29,10 +29,15 @@ async function loadLocalKiwi(){
   const models=Object.fromEntries(assets.model_files.map(name=>[name,new URL('./runtime/models/'+name,import.meta.url).href]));
   kiwi=await builder.build({modelFiles:models,modelType:'cong',integrateAllomorph:true,loadDefaultDict:true,loadTypoDict:true,loadMultiDict:true});
 }
+// Neither Python nor the dictionary-free engine consumes scores, line
+// numbers or other Kiwi metadata. Trim before structured clone and JSON.
+function tokenRows(text){
+ return kiwi.tokenize(text,Match.all).map(({str,tag,position,length})=>({str,tag,position,length}));
+}
 async function initialize(){
  if(initialization)return initialization;
  initialization=(async()=>{
-  globalThis.kiwiTokens=text=>{if(!kiwi)throw Error('Tokenizer not initialized');return JSON.stringify(kiwi.tokenize(text,Match.all));};
+  globalThis.kiwiTokens=text=>{if(!kiwi)throw Error('Tokenizer not initialized');return JSON.stringify(tokenizerWorker?kiwi.tokenize(text):tokenRows(text));};
   const options={indexURL:new URL('./runtime/pyodide/',import.meta.url).href};
   const runtime=await webRuntime;
   python=runtime?await runtime.loadWebPython(loadPyodide,options,state=>{pythonSeed=state;}):await loadPyodide(options);
@@ -68,12 +73,18 @@ function takeSnapshot(){
  }
 }
 
+async function fallbackKiwi(){
+ tokenizerWorker.close();tokenizerWorker=null;
+ kiwiInitialization=loadLocalKiwi().catch(error=>{kiwiInitialization=null;throw error;});
+ await kiwiInitialization;
+}
 async function dispatch(request,progress=()=>{}){
  if(self.name==='kra-web-tokenizer'){
   if(request.action==='kiwi-init'){await initializeKiwi();return true;}
-  if(request.action==='kiwi-batch')return request.texts.map(text=>kiwi.tokenize(text,Match.all));
+  if(request.action==='kiwi-batch')return request.texts.map(tokenRows);
   throw Error('Unexpected tokenizer request');
  }
+ let pipeline;
  const action=request.action;
  const single=action==='analyze'||action==='analyze-no-dictionary';
  const batch=action==='analyze-batch'||action==='analyze-batch-no-dictionary';
@@ -83,18 +94,22 @@ async function dispatch(request,progress=()=>{}){
   if(!kiwiInitialization)progress({stage:'tokenizer'});
   await initializeKiwi();
   if(tokenizerWorker){
-   try{kiwi=await tokenizerWorker.batch(texts);}
-   catch{
-    tokenizerWorker.close();tokenizerWorker=null;
-    kiwiInitialization=loadLocalKiwi().catch(error=>{kiwiInitialization=null;throw error;});
-    await kiwiInitialization;
-   }
+   try{
+    if(action==='analyze-batch'&&request.modes?.maskDictionarySenses!==true)
+     pipeline=await tokenizerWorker.pipeline(texts);
+    kiwi=pipeline?pipeline.first:await tokenizerWorker.batch(texts);
+   }catch{await fallbackKiwi();}
   }
  }
- try{return await runRequest(request,progress);}
- finally{if(tokenizerWorker)kiwi=null;}
+ try{return await runRequest(request,progress,pipeline);}
+ finally{
+  // Drain any outstanding token request even when Python rejects the head.
+  // The next serialized request must never inherit this batch's worker.
+  if(pipeline)await pipeline.rest;
+  if(tokenizerWorker)kiwi=null;
+ }
 }
-async function runRequest(request,progress){
+async function runRequest(request,progress,pipeline){
  if(request.action==='build-query-db'){
   const path='/data/annotation-query.db';
   let more=false;
@@ -160,7 +175,19 @@ async function runRequest(request,progress){
  if(request.action==='import'){python.FS.writeFile('/data/dictionary.zip',new Uint8Array(request.bytes),{canOwn:true});payload={action:'import',zip_path:'/data/dictionary.zip'};}
  python.globals.set('browser_payload',JSON.stringify(payload));let result;
  currentRequestProgress=progress;
- try{result=JSON.parse(await python.runPythonAsync('await browser_bridge.request(browser_payload)'));}
+ try{
+  if(pipeline){
+   python.globals.set('join_tokens',async()=>{
+    const tail=await pipeline.rest;
+    if(tail)kiwi=tail;
+    else await fallbackKiwi();
+   });
+   try{
+    result=JSON.parse(await python.runPythonAsync(
+     'await browser_bridge.request(browser_payload, '+pipeline.split+', join_tokens)'));
+   }finally{python.globals.delete('join_tokens');}
+  }else result=JSON.parse(await python.runPythonAsync('await browser_bridge.request(browser_payload)'));
+ }
  finally{currentRequestProgress=null;if(request.action==='import'&&python.FS.analyzePath('/data/dictionary.zip').exists)python.FS.unlink('/data/dictionary.zip');if(request.action==='import-db'&&python.FS.analyzePath('/data/candidate.db').exists)python.FS.unlink('/data/candidate.db');python.globals.delete('browser_payload');}
  if(['import','import-db'].includes(request.action))result.database=python.FS.readFile('/data/hanja_dict.db').buffer;
  if(maskedAnalyses){

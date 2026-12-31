@@ -1,4 +1,4 @@
-import {buildManualPrompt,buildReviewInstructions,normalizePooledChoiceAnswers,buildReviewPayload} from './review-payload.js';
+import {buildManualPrompt,formatManualPrompt,buildReviewInstructions,normalizePooledChoiceAnswers,buildReviewPayload} from './review-payload.js';
 export {buildManualPrompt} from './review-payload.js';
 import {validateModelReply,identicalHangulKeep} from './choice-review.js';
 import {filterReviewTarget} from './review-pos.js';
@@ -46,7 +46,10 @@ export function prepareManualRequest(config,targets){
   return Array.isArray(rows)&&rows.length?[[wireTargets[i].target_id,rows]]:[];
  }));
  const promptConfig={...config,epubRejectedChoices};
- const choiceIndex=buildReviewPayload(config.context||'',wireTargets,promptConfig).choiceIndex;
+ const {payload,choiceIndex}=buildReviewPayload(config.context||'',wireTargets,promptConfig);
+ const text=formatManualPrompt(payload,wireTargets,requestId,promptConfig);
+ // The historical budget excludes retry feedback and correction rules.
+ const reuseText=!config.dictionaryCorrectionOnly&&!config.retryHistoryFeedback&&!Object.keys(epubRejectedChoices).length;
  const bindings=config.manualBindings?.map((binding,i)=>{if(binding.target_id!==targets[i]?.target_id)throw Error('Invalid manual recovery binding');return {...binding,target_id:wireTargets[i].target_id};});
  // Compact, source-bound safety snapshot for disconnected manual repairs.
  // Deduplicate scopes by original sentence, rather than copying them per word.
@@ -63,7 +66,7 @@ export function prepareManualRequest(config,targets){
    dictionary_name_overlap:t.dictionary_name_overlap===true
   })),scopes:[...scopes]};
  })():undefined;
- return {requestId,bindings,repairValidation,choiceIndex,retryInvalidDictionaryChoices:config.discardInvalidReviewResults!==true,discardInvalidReviewResults:config.discardInvalidReviewResults===true,smartSegmentation:config.smartSegmentation===true,hanjaReadingCheck:config.hanjaReadingCheck===true,batchNumber:config.batchNumber,batchTotal:config.batchTotal,targetCount:wireTargets.filter(t=>!(config.smartSegmentation===true&&t.scan_only===true)).length,text:buildManualPrompt(config.context,wireTargets,requestId,promptConfig),budget:{...describeBatchBudget(config.context,wireTargets,{tier:config.batchContextTier,manual:true,wireIds:true,batchId:requestId,reviewPosFilter:config.reviewPosFilter,experimentalHanja:config.experimentalHanja,experimentalLoanword:config.experimentalLoanword,dictionaryFree:config.dictionaryFree,smartSegmentation:config.smartSegmentation,manualOutputTokenLimit:config.manualOutputTokenLimit,apiOutputTokenLimit:config.apiOutputTokenLimit}),limitReason:config.batchBudget?.limitReason}};
+ return {requestId,bindings,repairValidation,choiceIndex,retryInvalidDictionaryChoices:config.discardInvalidReviewResults!==true,discardInvalidReviewResults:config.discardInvalidReviewResults===true,smartSegmentation:config.smartSegmentation===true,hanjaReadingCheck:config.hanjaReadingCheck===true,batchNumber:config.batchNumber,batchTotal:config.batchTotal,targetCount:wireTargets.filter(t=>!(config.smartSegmentation===true&&t.scan_only===true)).length,text,budget:{...describeBatchBudget(config.context,wireTargets,{tier:config.batchContextTier,manual:true,wireIds:true,batchId:requestId,reviewPosFilter:config.reviewPosFilter,experimentalHanja:config.experimentalHanja,experimentalLoanword:config.experimentalLoanword,dictionaryFree:config.dictionaryFree,smartSegmentation:config.smartSegmentation,manualOutputTokenLimit:config.manualOutputTokenLimit,apiOutputTokenLimit:config.apiOutputTokenLimit},reuseText?text:undefined),limitReason:config.batchBudget?.limitReason}};
 }
 
 // Preserve the original shared pools and restrict retry work to unsolved IDs.

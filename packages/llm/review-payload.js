@@ -75,9 +75,11 @@ export function buildReviewInstructions(config={}){
   ...(config.smartSegmentation===true?[SMART_SEGMENTATION_INSTRUCTIONS,'API output order: emit the root results array first, then repairs. Decide repairs before writing results; the field order affects only provisional streaming display.']:[]),...(config.referenceSubtitle===true?[REFERENCE_SUBTITLE_GUIDANCE]:[])].join('\n');
 }
 export function buildManualPrompt(context,targets,batchId,config={}){
- const {payload}=buildReviewPayload(context||'',targets,config);
+ return formatManualPrompt(buildBudgetPayload(targets,config),targets,batchId,config);
+}
+export function formatManualPrompt(payload,targets,batchId,config={}){
  const experimental=config.experimentalHanja===true||config.experimentalLoanword===true;
- if(batchId!==undefined)payload.batch_id=batchId;
+ if(batchId!==undefined)payload={...payload,batch_id:batchId};
  const example=JSON.stringify({batch_id:batchId,results:[{t:'t0',c:'p0'},{t:'t1',c:null}]});
  const notes=[
   config.smartSegmentation===true?'MANUAL REVIEW: Preferred response is one JSON object containing batch_id, results and optional repairs.':'MANUAL REVIEW: Preferred response is one JSON object containing batch_id and results.',
@@ -141,14 +143,22 @@ function rebaseEffect(source,localSurface){
  return source.effect.map(a=>({...a,start:a.start+at,end:a.end+at}));
 }
 
+// Budget probes need the exact same wire representation, but never consume
+// the local answer-validation index or legacy byte diagnostics.
+export function buildBudgetPayload(targets,config={}){
+ return packReview(targets,config,true);
+}
 export function buildReviewPayload(context,targets,config={}){
+ return packReview(targets,config,false);
+}
+function packReview(targets,config,wireOnly){
  const originalTargets=Array.isArray(config.unfilteredReviewTargets)?config.unfilteredReviewTargets:targets;
- const originalOptionCount=originalTargets.reduce((n,t)=>n+t.options.length,0);
+ const originalOptionCount=wireOnly?0:originalTargets.reduce((n,t)=>n+t.options.length,0);
  // POS filtering remains model-facing only. The hidden fallback resolver may
  // reuse an authentic, pre-filter option of THIS target if a foreign pooled p
  // has the exact same source-bound rendered annotation.
  targets=filterReviewTargets(targets,config);
- const originalById=new Map(originalTargets.map(t=>[t.target_id,t]));
+ const originalById=wireOnly?null:new Map(originalTargets.map(t=>[t.target_id,t]));
  const sentences=[],candidates=[],sentenceIds=new Map(),candidateIds=new Map(),choiceIndex={},poolSources=new Map(),poolSenses=new Map(),poolForms=new Map();
  const packedTargets=targets.map(target=>{
   const text=target.context;
@@ -190,18 +200,18 @@ export function buildReviewPayload(context,targets,config={}){
    poolIds.push(poolId);
    // Same projected output means one deterministic local choice. Never
    // create ambiguous c/n mappings for semantically duplicate p groups.
-   if(!Object.hasOwn(byPool,poolId))byPool[poolId]=[choice_id];
+   if(!wireOnly&&!Object.hasOwn(byPool,poolId))byPool[poolId]=[choice_id];
    const sense=compactSense(meaning),signature=JSON.stringify(canonical(sense));
    poolSenses.get(poolId).set(signature,sense);
    poolForms.get(poolId).add(target.surface);
-   if(effect){
+   if(!wireOnly&&effect){
     if(!poolSources.has(poolId))poolSources.set(poolId,[]);
     const sources=poolSources.get(poolId);
     if(!sources.some(a=>a.surface===target.surface&&sameEffect(a.effect,effect)))
      sources.push({surface:target.surface,effect});
    }
   }
-  choiceIndex[target.target_id]=byPool;
+  if(!wireOnly)choiceIndex[target.target_id]=byPool;
   const options=[...new Set(poolIds)];
   const {context:unused,adjacent_context:unusedAdjacent,reference_context:unusedReference,options:oldOptions,repair_context:unusedRepair,repair_sentence_key:unusedKey,original_target_id:unusedOriginal,...occurrence}=target;
   if(config.smartSegmentation===true&&target.scan_only===true)delete occurrence.surface;
@@ -250,6 +260,12 @@ export function buildReviewPayload(context,targets,config={}){
   if(forms.length>1)candidate.surface_forms=forms;
  }
  const experimental=config.experimentalHanja===true||config.experimentalLoanword===true;
+ const payload={format:'shared-pools-v5',...(experimental?{
+  origin_mode:'open-origin',
+  allowed_origin_types:[...(config.experimentalHanja===true?['hanja']:[]),...(config.experimentalLoanword===true?['loanword']:[])],
+  ...(config.dictionaryFree===true?{null_is_fallback_only:true}:{dictionary_options_are_not_exhaustive:true})
+ }:{}),sentences,candidates,targets:packedTargets};
+ if(wireOnly)return payload;
  // Private safety index: a foreign p can reuse the same rendered annotation
  // in this target's ORIGINAL dictionary options even if optional POS filtering
  // hid the local sense from the MODEL. Never introduce an annotation absent
@@ -287,11 +303,6 @@ export function buildReviewPayload(context,targets,config={}){
  // definition produced it. Null is already a legal choice for every target.
  // Store this sparse fallback once instead of repeating it for all targets.
  if(noOpPoolIds.length)choiceIndex.__noOpPoolIds=noOpPoolIds;
- const payload={format:'shared-pools-v5',...(experimental?{
-  origin_mode:'open-origin',
-  allowed_origin_types:[...(config.experimentalHanja===true?['hanja']:[]),...(config.experimentalLoanword===true?['loanword']:[])],
-  ...(config.dictionaryFree===true?{null_is_fallback_only:true}:{dictionary_options_are_not_exhaustive:true})
- }:{}),sentences,candidates,targets:packedTargets};
  const bytes=value=>new TextEncoder().encode(JSON.stringify(value)).length;
  const userBytes=bytes(payload);
  // The legacy-size diagnostic is an estimate. Serializing the old,

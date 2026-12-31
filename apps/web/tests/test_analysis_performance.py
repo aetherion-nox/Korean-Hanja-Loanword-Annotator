@@ -154,6 +154,20 @@ class Tests(unittest.IsolatedAsyncioTestCase):
   self.assertTrue(all(result[f] for f in forms))
   self.assertEqual(len(engine._candidate_cache),8192)
 
+ async def test_audit_name_guard_matches_all_original_ranges(self):
+  from backend.proper_nouns import overlaps_proper_noun
+  protected=[(1,5),(15,18)]
+  dictionary=[(3,4),(6,8),(15,18)]
+  suspect=[(8,10),(12,14)]
+  conflicting=[(2,6),(13,14)]
+  for mask in range(16):
+   p,d,s,c=[ranges if mask&(1<<i) else []
+            for i,ranges in enumerate([protected,dictionary,suspect,conflicting])]
+   guard=_SpanIndex(p+c+s+d)
+   for start in range(20):
+    for end in range(start+1,21):
+     self.assertEqual(guard.overlaps(start,end),overlaps_proper_noun(start,end,p+d+s+c))
+
  async def test_interval_indexes_preserve_boundary_and_nested_overlap_behavior(self):
   initial=[(2,8),(4,5),(12,14),(15,20),(16,19)]
   indexed=_SpanIndex(initial)

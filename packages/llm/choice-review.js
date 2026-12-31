@@ -11,7 +11,7 @@ import {buildReviewPayload,buildReviewInstructions,normalizePooledChoiceAnswers}
 import {literalOriginOption,explainLiteralOriginRejection} from './experimental-options.js';
 import {summarizeExperimentalHanjaAnswers} from './experimental-hanja-diagnostics.js';
 import {validateSegmentationRepairs} from './segmentation-repairs.js';
-import {normalizeOutputTokenLimit,describeBatchBudget} from './batch-budget.js';
+import {normalizeOutputTokenLimit,describeOutputBudget} from './batch-budget.js';
 import {requestTimeoutGuard} from './request-timeout.js';
 import {parsePartialReviewJson} from './partial-review-json.js';
 // Response rows have one wire format only: {t, c}. The special null
@@ -551,10 +551,8 @@ async function requestChoices(config,targets,signal){
   {role:'system',content:buildReviewInstructions({...config,referenceSubtitle:targets.some(t=>!!t.reference_context)})},
   {role:'user',content:JSON.stringify(payload)}];
  const requestedCap=config.apiOutputTokenLimit??config.batchBudget?.outputLimit;
- const requestBudget=describeBatchBudget(config.context||'',targets,{
-  tier:config.batchContextTier||'1m',wireIds:true,manual:false,
-  reviewPosFilter:config.reviewPosFilter,experimentalHanja:config.experimentalHanja,
-  experimentalLoanword:config.experimentalLoanword,dictionaryFree:config.dictionaryFree,
+ const requestBudget=describeOutputBudget(targets,{
+  experimentalHanja:config.experimentalHanja,experimentalLoanword:config.experimentalLoanword,
   smartSegmentation:config.smartSegmentation,manualOutputTokenLimit:config.manualOutputTokenLimit,
   apiOutputTokenLimit:requestedCap,
   matchManualOutputBudget:config.matchManualOutputBudget===true
